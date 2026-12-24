@@ -257,7 +257,14 @@ summary { cursor: pointer; padding: 6px 0; }
 }
 @media (max-height: 760px) and (min-width: 721px) {
   .home .panel { gap: 10px; }
-  .home nav { gap: 7px; }
+  .home nav { gap: 5px; }
+  .home nav button:not(.primary) { min-height: 46px; padding-block: 3px; }
+}
+@media (max-width: 720px) and (max-height: 800px) {
+  .home .lead { display: none; }
+  .home .panel { gap: 8px; }
+  .home nav { gap: 5px; }
+  .home nav button:not(.primary) { min-height: 48px; padding-block: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .upright i, .caps span, .tag.danger .word, .life, .banner h2 { animation: none !important; }

@@ -11,7 +11,7 @@ import { type Op, POINTS, QuestionPicker, type Tier } from './math';
 import { type Board, type Filter, type ScoreEntry, flushScores, loadBoard, submitScore } from './scores';
 import { type Encounter, LEVEL, type PropSpawn, STAGES, type Spawn } from './stages';
 import { MathRecorder, weakFacts } from './stats';
-import { type Checkpoint, keepCheckpoint, newId, persist, profile, recordSession, save, takeCheckpoint } from './storage';
+import { type Checkpoint, type Resume, dropResume, keepCheckpoint, keepResume, newId, persist, profile, recordSession, save, takeCheckpoint } from './storage';
 import { BOSS_QUOTES, CHAPTERS, ENDING, type Line, NAMES, type Speaker } from './story';
 import { flushEvents, track } from './telemetry';
 import { TypingEngine } from './typing';
@@ -130,9 +130,11 @@ export class Game implements Arena {
     // Ada titik lanjut kalau halaman baru saja dimuat ulang oleh update di antara dua stage.
     let back = takeCheckpoint();
     for (;;) {
-      const from = back?.stage ?? (await this.titleMenu());
+      const updated = back !== null;
+      const pick = back ?? (await this.titleMenu());
+      if (typeof pick !== 'number') back = pick;
       try {
-        await this.campaign(from, back);
+        await this.campaign(typeof pick === 'number' ? pick : pick.stage, back, updated ? 'Game sudah diperbarui ke versi terbaru.' : 'Skormu dilanjutkan. Selamat datang kembali!');
       } catch (e) {
         if (!(e instanceof Aborted)) throw e;
       }
@@ -175,7 +177,7 @@ export class Game implements Arena {
     this.audio.music('title');
   }
 
-  private async titleMenu(): Promise<number> {
+  private async titleMenu(): Promise<number | Resume> {
     for (;;) {
       const logo = el('h1', 'logo');
       logo.setAttribute('aria-label', 'MathCraft');
@@ -185,9 +187,11 @@ export class Game implements Arena {
         return k;
       }));
       logo.append(row('caps', 'MATH'), row('caps craft', 'CRAFT'));
+      const saved = profile().resume;
       const items: MenuItem<string>[] = [
-        { word: 'MULAI', value: 'start', hint: `Stage 1 · ${DIFFICULTY[save.difficulty]}`, primary: true },
-        ...(save.unlocked > 0 ? [{ word: 'PILIH STAGE', value: 'stage', hint: `Terbuka sampai stage ${save.unlocked + 1}` }] : []),
+        ...(saved ? [{ word: 'LANJUTKAN', value: 'resume', hint: `${saved.stage < STAGES.length ? `Stage ${saved.stage + 1}` : 'Akhir cerita'} · skor ${saved.score.toLocaleString('id-ID')}`, primary: true }] : []),
+        { word: 'MULAI', value: 'start', hint: saved ? 'Dari stage 1' : `Stage 1 · ${DIFFICULTY[save.difficulty]}`, primary: !saved },
+        ...(save.unlocked > 0 ? [{ word: 'PILIH STAGE', value: 'stage', hint: `Sampai stage ${save.unlocked + 1}` }] : []),
         ...(canInstall() ? [{ word: 'PASANG', value: 'install', hint: 'Jadikan aplikasi' }] : []),
         { word: 'TINGKAT', value: 'level', hint: DIFFICULTY[save.difficulty] },
         { word: 'OPERASI', value: 'ops', hint: OPS_NAME[save.ops] },
@@ -199,6 +203,13 @@ export class Game implements Arena {
       const pick = await this.hud.choose('home', [logo, el('p', 'lead', 'Hitung soal di atas kepala monster, ketik jawabannya, selamatkan semua angka!'), this.topBoard()], items);
       this.audio.unlock();
       this.audio.chime([76, 83]);
+      if (pick === 'resume' && saved) {
+        // Tingkat dan operasinya mengikuti permainan yang disimpan, supaya skornya tetap adil.
+        save.difficulty = saved.difficulty;
+        save.ops = saved.ops;
+        persist();
+        return saved;
+      }
       if (pick === 'start') return 0;
       if (pick === 'stage') {
         const s = await this.hud.choose('', [el('h2', '', 'Mulai dari mana?'), el('p', 'help', 'Skor dihitung dari nol di stage yang dipilih.')], [
@@ -255,7 +266,7 @@ export class Game implements Arena {
     return box;
   }
 
-  private async campaign(from: number, back: Checkpoint | null) {
+  private async campaign(from: number, back: Checkpoint | null, welcome = '') {
     const lv = LEVEL[save.difficulty];
     this.score = this.combo = 0;
     this.hp = 100;
@@ -267,7 +278,7 @@ export class Game implements Arena {
       this.hp = back.hp;
       this.combo = back.combo;
       this.credits = back.credits;
-      this.hud.toast('Game sudah diperbarui ke versi terbaru.');
+      this.hud.toast(welcome);
     } else track({ type: 'play', run: this.runId, stage: from + 1, difficulty: save.difficulty, ops: save.ops, pwa: isInstalledApp() });
     for (let i = from; i < STAGES.length; i++) {
       // Yang baru saja dimuat ulang tidak dimuat ulang lagi, supaya tidak pernah berputar-putar.
@@ -275,14 +286,15 @@ export class Game implements Arena {
       if (updateReady() && !resumed && keepCheckpoint({ stage: i, run: this.runId, score: this.score, hp: this.hp, combo: this.combo, credits: this.credits })) await this.updateNow();
       checkUpdate();
       await this.playStage(i);
-      if (i + 1 < STAGES.length) {
-        save.unlocked = Math.max(save.unlocked, i + 1);
-        persist();
-        this.hp = Math.min(100, this.hp + 40);
-      }
+      this.hp = this.rested();
     }
     await this.ending();
     await this.finishRun(STAGES.length + 1);
+  }
+
+  /** Nyawa di awal stage berikutnya. */
+  private rested() {
+    return Math.min(100, this.hp + 40);
   }
 
   private updateNow() {
@@ -353,6 +365,8 @@ export class Game implements Arena {
     const bonus = Math.round(m.accuracy * 200 * LEVEL[save.difficulty].points);
     this.score += bonus;
     const session = recordSession(this.rec, i, save.difficulty, this.score - scoreAt);
+    // Sebelum layar hasil: tab boleh ditutup kapan saja sesudah ini.
+    keepResume({ stage: i + 1, run: this.runId, score: Math.round(this.score), hp: this.rested(), combo: this.combo, credits: this.credits, difficulty: save.difficulty, ops: save.ops }, STAGES.length);
     const g = m.accuracy * 85 + Math.min(15, Math.max(0, 15 - m.seconds));
     const rank = g >= 92 ? 'S' : g >= 82 ? 'A' : g >= 70 ? 'B' : g >= 58 ? 'C' : 'D';
     this.audio.chime();
@@ -384,6 +398,7 @@ export class Game implements Arena {
       id: newId(), name: save.player, score: Math.round(this.score), stage, difficulty: save.difficulty,
       ops: save.ops, seconds: Math.round((last?.seconds ?? 0) * 10) / 10, accuracy: last?.accuracy ?? 0, index: last?.index ?? 0, at: Date.now(),
     };
+    dropResume(this.runId);
     await submitScore(e);
     await this.showBoard(e.id);
   }
@@ -424,11 +439,12 @@ export class Game implements Arena {
   private async pause() {
     if (this.paused || this.view !== 'play' || this.hud.menuOpen) return;
     this.paused = true;
+    const kept = profile().resume;
     this.rec.idle();
     this.audio.suspend(true);
     const v = await this.hud.choose('', [el('h2', '', 'Dijeda'), el('p', 'help', 'Backspace melepas target yang terkunci.')], [
       { word: 'TERUSKAN', value: 'go', primary: true },
-      { word: 'KELUAR', value: 'quit', hint: 'Skor sesi ini tidak dikirim' },
+      { word: 'KELUAR', value: 'quit', hint: kept?.run === this.runId ? `Bisa dilanjutkan dari stage ${kept.stage + 1}` : 'Skor sesi ini tidak dikirim' },
     ]);
     this.paused = false;
     this.audio.suspend(false);

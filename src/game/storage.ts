@@ -7,6 +7,8 @@ export interface Profile {
   ops: OpStats;
   /** Soal yang masih sering salah. */
   facts: Facts;
+  /** Permainan yang belum selesai, disimpan setiap kali sebuah stage tamat. */
+  resume?: Resume;
 }
 
 interface Save {
@@ -65,6 +67,12 @@ export interface Checkpoint {
   combo: number;
   credits: number;
 }
+/** Titik lanjut permanen. `stage` sama dengan jumlah stage berarti tinggal akhir cerita. */
+export interface Resume extends Checkpoint {
+  difficulty: number;
+  ops: number;
+}
+
 const CHECKPOINT = 'mathcraft/lanjut';
 
 /** true kalau berhasil disimpan. Memakai sessionStorage: hanya berlaku untuk tab ini. */
@@ -89,6 +97,21 @@ export function takeCheckpoint(): Checkpoint | null {
 }
 
 export const profile = (name = save.player): Profile => (save.profiles[name] ??= { sessions: [], ops: noOps(), facts: {} });
+
+/** Simpan titik lanjut pemain ini dan buka stage berikutnya. */
+export function keepResume(r: Resume, stages: number) {
+  profile().resume = r;
+  save.unlocked = Math.max(save.unlocked, Math.min(r.stage, stages - 1));
+  persist();
+}
+
+/** Permainan sudah berakhir dan skornya dikirim: titik lanjutnya tidak berlaku lagi. */
+export function dropResume(run: string) {
+  const p = profile();
+  if (p.resume?.run !== run) return;
+  delete p.resume;
+  persist();
+}
 
 export function recordSession(rec: MathRecorder, stage: number, difficulty: number, score: number): Session | null {
   const m = rec.metrics();
