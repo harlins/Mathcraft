@@ -257,11 +257,14 @@ export class Game implements Arena {
       el('p', '', 'Di sini kamu bisa berlatih tambah, kurang, kali, dan bagi.'),
       el('p', 'help', 'Langkah 1 dari 2: pilih besar angkanya. Dewasa dan lansia bebas pilih yang terasa menantang.'),
     ], (g) => g.ops);
+    await this.pickOps((name, best) => `Langkah 2 dari 2: mau berlatih sampai mana? Untuk ${name}, kami sarankan ${best}. Semua bisa diubah lagi di menu.`);
+  }
+
+  /** Pilih operasi tertinggi. Yang cocok untuk tingkatnya disorot, tetapi semua boleh dipilih. */
+  private async pickOps(help: (name: string, best: string) => string) {
     const { name, ops } = GRADES[save.level], words = ['TAMBAH', 'KURANG', 'KALI', 'BAGI'];
-    save.ops = await this.hud.choose('', [
-      el('h2', '', 'Pilih operasi'),
-      el('p', 'help', `Langkah 2 dari 2: mau berlatih sampai mana? Untuk ${name}, kami sarankan ${words[ops]}. Semua bisa diubah lagi di menu.`),
-    ], words.map((word, i) => ({ word, value: i, hint: `${OPS_NAME[i]}${i === 0 ? ' saja' : ''}, misalnya\u00a0${example(i as Op, 'small', save.level)}`, primary: i === ops })));
+    save.ops = await this.hud.choose('', [el('h2', '', 'Pilih operasi'), el('p', 'help', help(name, words[ops]))],
+      words.map((word, i) => ({ word, value: i, hint: `${OPS_NAME[i]}${i === 0 ? ' saja' : ''}, misalnya\u00a0${example(i as Op, 'small', save.level)}`, primary: i === ops })));
     persist();
   }
 
@@ -273,20 +276,10 @@ export class Game implements Arena {
     persist();
   }
 
-  /** Ganti tingkat dari menu. Operasinya tetap pilihan pemain, tetapi yang cocok ditawarkan. */
+  /** Ganti tingkat dari menu, lalu pilih operasinya. */
   private async changeGrade() {
     await this.pickGrade([el('h2', '', 'Pilih tingkat'), el('p', 'help', 'Menentukan besar angkanya. Dewasa dan lansia bebas pilih yang terasa menantang.')], () => save.ops as Op);
-    const { name, ops } = GRADES[save.level];
-    if (save.ops === ops) return;
-    const more = ops > save.ops;
-    save.ops = await this.hud.choose('', [
-      el('h2', '', more ? `Aktifkan sampai ${['', 'pengurangan', 'perkalian', 'pembagian'][ops]}?` : 'Pakai operasi yang lebih mudah?'),
-      el('p', 'help', `Sekarang operasinya ${OPS_NAME[save.ops]}. Untuk ${name}, kami sarankan ${OPS_NAME[ops]}.`),
-    ], [
-      { word: 'PAKAI SARAN', value: ops, hint: OPS_NAME[ops], primary: true },
-      { word: 'TETAP', value: save.ops, hint: OPS_NAME[save.ops] },
-    ]);
-    persist();
+    await this.pickOps((name, best) => `Mau berlatih sampai mana? Untuk ${name}, kami sarankan ${best}. Pilihanmu sebelumnya: ${OPS_NAME[save.ops]}.`);
   }
 
   private async showBoard(mine?: string) {
