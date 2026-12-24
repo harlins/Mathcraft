@@ -40,6 +40,10 @@ dan combo (maksimal ×5).
 | 4 | Kutub Kulkas | Jenderal Beku |
 | 5 | Pulau Langit | Sang Nol |
 
+Setiap stage yang tamat menyimpan skor, nyawa, combo, dan kredit di browser, terpisah per nama pemain.
+Tombol **LANJUTKAN** di menu meneruskan permainan itu walau tab sempat ditutup. Server skor yang sedang
+mati tidak mengganggu permainan; skornya dikirim belakangan.
+
 Menu **KEMAJUAN** menampilkan akurasi dan waktu jawab per operasi, serta soal yang perlu dilatih.
 Soal yang sering salah muncul lebih sering.
 
