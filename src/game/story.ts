@@ -26,7 +26,7 @@ export const CHAPTERS: Chapter[] = [
       { who: 'nara', text: 'Kak Runa! Semua angka hilang! Jamku cuma bilang "sekarang".' },
       { who: 'runa', text: 'Gawat. Tadi tukang bakso bilang harganya "ya segitu". Aku bayar "ya segini". Kami berdua menangis.' },
       { who: 'nara', text: 'Siapa pencurinya?' },
-      { who: 'runa', text: 'Sang Nol. Dia ngambek, lalu mengubah semua angka jadi soal di kepala monster. Ini sabak ajaib. Jawab soalnya, angkanya pulang!' },
+      { who: 'runa', text: 'Sang Nol. Dia ngambek, lalu mengubah semua angka jadi soal di kepala monster. Ini papan tulis ajaib. Jawab soalnya, angkanya pulang!' },
       { who: 'nara', text: 'Jadi aku menyelamatkan dunia pakai PR matematika?' },
       { who: 'runa', text: 'Jangan bilang siapa-siapa. Nanti gurumu bangga.' },
     ],

@@ -43,7 +43,7 @@ export interface Post {
   saturation: number;
 }
 
-/** Gambar datar bertekstur: papan nama, sabak pemain. */
+/** Gambar datar bertekstur: papan nama, papan tulis pemain. */
 export interface Quad {
   m: Mat4;
   tex: WebGLTexture;
@@ -84,7 +84,7 @@ export class Renderer {
   readonly gl: WebGL2RenderingContext;
   /** Bagian dinamis yang menjatuhkan bayangan (karakter, properti bergerak). */
   readonly pen: Pen;
-  /** Bagian dinamis tanpa bayangan (sabak first-person). */
+  /** Bagian dinamis tanpa bayangan (papan tulis first-person). */
   readonly penFx: Pen;
   /** Dekorasi stage; panggil beginStatic → gambar → endStatic. */
   readonly penStatic: Pen;
