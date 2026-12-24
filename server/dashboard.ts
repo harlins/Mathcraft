@@ -11,7 +11,8 @@ export const RANGES = [
 export const DEFAULT_DAYS = 30;
 
 const STAGES = ['Kebun Kabut', 'Gua Kristal', 'Kawah Bara', 'Kutub Kulkas', 'Pulau Langit'];
-const DIFFICULTY = ['Mudah', 'Normal', 'Sulit'];
+const SPEED = ['Santai', 'Normal', 'Cepat'];
+const LEVEL = ['TK', 'Kelas 1-3', 'Kelas 4-6', 'SMP', 'SMA', 'Kuliah'];
 const OPS = ['+', '−', '×', '÷'];
 const OPS_NAME = ['Penjumlahan', 'Pengurangan', 'Perkalian', 'Pembagian'];
 const sec = (v: number) => `${v.toLocaleString('id-ID', { maximumFractionDigits: 1 })} dtk`;
@@ -97,7 +98,7 @@ function platformTable(platforms: PlatformStat[]): string {
 
 function board(scores: Score[]): string {
   if (scores.length === 0) return '<p class="empty">Belum ada skor di rentang ini.</p>';
-  const rows = scores.map((e, i) => `<li><b>${i + 1}</b><span><strong>${esc(e.name)}</strong><small>${e.stage > STAGES.length ? 'Tamat' : `Sampai stage ${e.stage}`} · ${OPS.slice(0, e.ops + 1).join(' ')} · ${pct(e.accuracy, 1)}</small></span><em>${n(e.score)}</em></li>`).join('');
+  const rows = scores.map((e, i) => `<li><b>${i + 1}</b><span><strong>${esc(e.name)}</strong><small>${e.stage > STAGES.length ? 'Tamat' : `Sampai stage ${e.stage}`} · ${OPS.slice(0, e.ops + 1).join(' ')} · ${SPEED[e.difficulty]} · ${pct(e.accuracy, 1)}</small></span><em>${n(e.score)}</em></li>`).join('');
   return `<ol class="board">${rows}</ol>`;
 }
 
@@ -127,7 +128,7 @@ ${CSS}</style></head><body>
 </dl><div>${timeline(s.timeline)}</div></section>
 <section><h2>Analisis per level</h2><p class="soft">${hardest(s.stages)}</p>${stageTable(s.stages)}</section>
 <section><h2>Per operasi</h2>${opTable(s.operations)}</section>
-<section><h2>Leaderboard</h2><div class="three">${s.leaderboards.map((b, i) => `<section><h3>${DIFFICULTY[i]}</h3>${board(b)}</section>`).join('')}</div></section>
+<section><h2>Leaderboard</h2><div class="three">${s.leaderboards.map((b, i) => `<section><h3>${LEVEL[i]}</h3>${board(b)}</section>`).join('')}</div></section>
 <section><h2>Perangkat</h2>${platformTable(s.platforms)}
 <p class="soft note">Satu perangkat berarti satu browser atau aplikasi. Di iOS, aplikasi yang dipasang terhitung terpisah dari Safari, dan pemasangannya baru tercatat saat pertama dibuka.</p></section>
 </main></body></html>`;

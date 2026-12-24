@@ -9,9 +9,9 @@ export type Platform = 'android' | 'ios' | 'web';
 
 export type GameEvent = { at: number } & (
   | { type: 'install' }
-  | { type: 'play'; run: string; stage: number; difficulty: number; ops: number; pwa: boolean }
+  | { type: 'play'; run: string; stage: number; difficulty: number; level: number; ops: number; pwa: boolean }
   | {
-      type: 'stage'; run: string; stage: number; difficulty: number; ops: number; outcome: 'clear' | 'dead' | 'quit';
+      type: 'stage'; run: string; stage: number; difficulty: number; level: number; ops: number; outcome: 'clear' | 'dead' | 'quit';
       seconds: number; solved: number; perAnswer: number; accuracy: number; kills: number; revives: number;
       /** Per operasi: [benar, salah, total ms]. */
       byOp: [number, number, number][];

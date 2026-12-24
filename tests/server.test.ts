@@ -1,12 +1,16 @@
 // @vitest-environment node
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGameServer } from '../server/server';
-import { Store } from '../server/store';
+import { Store, parseScore } from '../server/store';
 import { platformOf } from '../src/game/telemetry';
 
-const entry = (o = {}) => ({ id: 'abcdef12-0', name: 'nara', score: 1200, stage: 2, difficulty: 1, ops: 1, seconds: 4.5, accuracy: 0.95, index: 55, at: 1_760_000_000_000, ...o });
+const entry = (o = {}) => ({ id: 'abcdef12-0', name: 'nara', score: 1200, stage: 2, difficulty: 1, level: 1, ops: 1, seconds: 4.5, accuracy: 0.95, index: 55, at: 1_760_000_000_000, ...o });
 let server: Server, site: string, base: string;
 
 beforeAll(async () => {
@@ -29,16 +33,33 @@ describe('server skor', () => {
   });
   it('memisahkan papan skor per tingkat kesulitan', async () => {
     const s = new Store(':memory:');
-    [0, 1, 2, 1].forEach((difficulty, i) => s.addScore(entry({ id: `abcdef12-${i}`, score: 100 * (i + 1), difficulty })));
+    [0, 1, 2, 1].forEach((difficulty, i) => s.addScore(entry({ id: `abcdef12-${i}`, score: 100 * (i + 1), difficulty, level: i })));
     expect(s.topScores(10, 1).map((e) => e.score)).toEqual([400, 200]);
     expect(s.topScores(10).map((e) => e.score)).toEqual([400, 300, 200, 100]);
-    expect(s.stats(0).leaderboards.map((b) => b.map((e) => e.score))).toEqual([[100], [400, 200], [300]]);
+    expect(s.stats(0).leaderboards.map((b) => b.map((e) => e.score))).toEqual([[100], [200], [300], [400], [], []]);
+    expect(s.topScores(10, null, 0, null, 3).map((e) => e.score)).toEqual([400]);
+    expect((await fetch(`${base}?level=6`)).status).toBe(400);
     const { scores } = (await (await fetch(`${base}?difficulty=2`)).json()) as { scores: unknown[] };
     expect(scores).toEqual([]);
     expect((await fetch(`${base}?difficulty=9`)).status).toBe(400);
     expect((await fetch(`${base}?ops=4`)).status).toBe(400);
     s.addScore(entry({ id: 'abcdef12-9', score: 50, ops: 3 }));
     expect(s.topScores(10, null, 0, 3).map((e) => e.score)).toEqual([50]);
+  });
+  it('database dan game versi lama tetap jalan, dan skornya dianggap Kelas 4-6', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'mathcraft-')), 'lama.db'), old = new DatabaseSync(file);
+    old.exec(`CREATE TABLE scores (id TEXT PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, difficulty INTEGER NOT NULL,
+      ops INTEGER NOT NULL, seconds REAL NOT NULL, accuracy REAL NOT NULL, idx INTEGER NOT NULL, at INTEGER NOT NULL);
+      INSERT INTO scores VALUES ('lama-12345', 'LAMA', 700, 3, 1, 0, 2.5, 0.9, 80, 1760000000000);`);
+    old.close();
+    for (let i = 0; i < 2; i++) { // dibuka dua kali: migrasi tidak diulang
+      const s = new Store(file);
+      expect(s.topScores(10, null, 0, null, 2)).toMatchObject([{ name: 'LAMA', score: 700, level: 2, index: 80 }]);
+      s.close();
+    }
+    const { level: _, ...tanpa } = entry();
+    expect(parseScore(tanpa)?.level).toBe(2);
+    expect(parseScore(entry({ level: 6 }))).toBeNull();
   });
   it('menolak data tidak wajar', async () => {
     expect((await post(entry({ name: '<b>x</b>' }))).status).toBe(422);

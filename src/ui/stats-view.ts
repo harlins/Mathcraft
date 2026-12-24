@@ -1,4 +1,4 @@
-import { OPS } from '../game/math';
+import { GRADES, OLD_GRADE, OPS } from '../game/math';
 import type { Board, Filter, ScoreEntry } from '../game/scores';
 import { type Facts, type OpStats, type Session, levelOf, progress, weakFacts } from '../game/stats';
 import { STAGES } from '../game/stages';
@@ -12,7 +12,8 @@ function svg(tag: string, attrs: Record<string, string | number>, text?: string)
   return e;
 }
 
-export const DIFFICULTY = ['Mudah', 'Normal', 'Sulit'];
+export const DIFFICULTY = ['Santai', 'Normal', 'Cepat'];
+export const GRADE_NAME = GRADES.map((g) => g.name as string);
 export const OPS_NAME = OPS.map((_, i) => OPS.slice(0, i + 1).join(' '));
 const sec = (v: number) => `${v.toFixed(1).replace('.', ',')} dtk`;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -117,19 +118,19 @@ export function statsView(player: string, sessions: readonly Session[], ops: OpS
   show(METRICS[0]);
   const weak = weakFacts(facts);
   const table = el('table');
-  table.append(el('thead', '', el('tr', '', ...['Waktu', 'Stage', 'Tingkat', 'Operasi', 'Indeks', 'Akurasi', 'Per soal'].map((h) => el('th', '', h)))));
+  table.append(el('thead', '', el('tr', '', ...['Waktu', 'Stage', 'Tingkat', 'Kecepatan', 'Operasi', 'Indeks', 'Akurasi', 'Per soal'].map((h) => el('th', '', h)))));
   table.append(el('tbody', '', ...[...sessions].reverse().slice(0, 30).map((s) =>
-    el('tr', '', ...[time(s.at), String(s.stage + 1), DIFFICULTY[s.difficulty], OPS_NAME[s.ops], String(s.index), pct(s.accuracy), sec(s.seconds)].map((v) => el('td', '', v))))));
+    el('tr', '', ...[time(s.at), String(s.stage + 1), GRADE_NAME[s.level], DIFFICULTY[s.difficulty], OPS_NAME[s.ops], String(s.index), pct(s.accuracy), sec(s.seconds)].map((v) => el('td', '', v))))));
   return [
     head, hero, tiles,
     el('section', '', el('h3', '', 'Per operasi'), opBars(ops), el('p', '', weak.length > 0 ? `Latih dulu: ${weak.join(',  ')}. Soal ini akan lebih sering muncul.` : 'Belum ada soal yang sering salah.')),
     el('section', '', el('div', 'row', el('h3', '', 'Per sesi'), tabs), holder),
     el('details', '', el('summary', '', 'Lihat semua angka'), el('div', 'scroll', table)),
-    el('details', '', el('summary', '', 'Cara menghitung indeks'), el('p', '', '60 poin dari akurasi di atas 50%, dan 40 poin dari waktu menjawab: penuh di 2 detik, habis di 12 detik.')),
+    el('details', '', el('summary', '', 'Cara menghitung indeks'), el('p', '', '60 poin dari akurasi di atas 50%, dan 40 poin dari waktu menjawab: penuh di 2 detik, habis di 12 detik. Mulai tingkat SMP, batas waktunya lebih longgar karena angkanya lebih besar.')),
   ];
 }
 
-const settings = (e: ScoreEntry) => `${DIFFICULTY[e.difficulty]} · ${OPS_NAME[e.ops]}`;
+const settings = (e: ScoreEntry) => `${GRADE_NAME[e.level ?? OLD_GRADE]} · ${OPS_NAME[e.ops]} · ${DIFFICULTY[e.difficulty]}`;
 
 /** Lima besar untuk layar menu; di ponsel hanya tiga yang tampil. */
 export function topView(b: Board, isMine: (e: ScoreEntry) => boolean): Node[] {
@@ -139,13 +140,13 @@ export function topView(b: Board, isMine: (e: ScoreEntry) => boolean): Node[] {
 }
 
 export function boardView(b: Board, f: Filter, mine?: string): Node[] {
-  const which = [f.difficulty === null ? 'semua tingkat' : DIFFICULTY[f.difficulty], f.ops === null ? 'semua operasi' : OPS_NAME[f.ops]].join(', ');
+  const which = [f.level === null ? 'semua tingkat' : GRADE_NAME[f.level], f.difficulty === null ? 'semua kecepatan' : DIFFICULTY[f.difficulty], f.ops === null ? 'semua operasi' : OPS_NAME[f.ops]].join(', ');
   const head = [el('h2', '', 'Papan skor'), el('p', 'help', `${b.online ? 'Sepuluh besar semua pemain' : 'Skor di browser ini'}: ${which}.`)];
   if (b.entries.length === 0) return [...head, el('p', 'empty', 'Masih kosong. Jadilah yang pertama.')];
   const row = (e: ScoreEntry, i: number) => el('tr', e.id === mine ? 'mine' : '',
     ...[String(i + 1), e.name, e.score.toLocaleString('id-ID'), settings(e), e.stage > STAGES.length ? 'Tamat' : `Stage ${e.stage}`, pct(e.accuracy)].map((v) => el('td', '', v)));
   const t = el('table', 'board');
-  t.append(el('thead', '', el('tr', '', ...['#', 'Nama', 'Skor', 'Tingkat', 'Sampai', 'Akurasi'].map((h) => el('th', '', h)))), el('tbody', '', ...b.entries.map(row)));
+  t.append(el('thead', '', el('tr', '', ...['#', 'Nama', 'Skor', 'Pengaturan', 'Sampai', 'Akurasi'].map((h) => el('th', '', h)))), el('tbody', '', ...b.entries.map(row)));
   return [...head, el('div', 'scroll', t)];
 }
 

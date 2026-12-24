@@ -52,7 +52,7 @@ const gas = (x: number, z: number): PropSpawn => ({ type: 'gas', x, z });
 const oil = (x: number, z: number): PropSpawn => ({ type: 'oil', x, z });
 const m = (kind: LookName, how: Entrance, x: number, z: number, at: number): Spawn => ({ kind, how, x, z, at });
 
-/** Mudah, Normal, Sulit: kecepatan dan jumlah monster. Jenis soalnya diatur terpisah oleh slider operasi. */
+/** Santai, Normal, Cepat: kecepatan dan jumlah monster. Besar angka dan jenis operasinya diatur terpisah. */
 export const LEVEL = [
   { speed: 0.45, damage: 0.5, active: 3, credits: 4, points: 1 },
   { speed: 0.7, damage: 0.8, active: 5, credits: 3, points: 1.5 },

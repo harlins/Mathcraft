@@ -407,7 +407,7 @@ export class Hud {
       const m = this.menu;
       if (k === 'Enter') m.enter?.();
       else if (k === 'Backspace') m.engine.clear();
-      else if (/^[A-Z]$/.test(k)) {
+      else if (/^[A-Z0-9]$/.test(k)) {
         const r = m.engine.press(k, m.items);
         this.onMenuKey(r.type === 'hit');
         if (r.type === 'hit' && r.completed) {
