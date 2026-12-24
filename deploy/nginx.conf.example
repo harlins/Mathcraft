@@ -6,7 +6,7 @@ location = /mathcraft {
     proxy_set_header Host $host;
 }
 location /mathcraft/ {
-    # 10.10.2.53 = IP LAN mesin server game (HOST di server/.env).
+    # 10.10.2.53 = IP LAN mesin server game (BIND_IP di .env).
     # Tanpa garis miring di akhir alamat, supaya awalan /mathcraft ikut diteruskan.
     proxy_pass http://10.10.2.53:8788;
     proxy_set_header Host $host;

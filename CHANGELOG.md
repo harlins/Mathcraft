@@ -10,5 +10,5 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Jawaban yang aktif dijamin tidak sama dan tidak menjadi awalan jawaban lain.
 - Skor per operasi, papan skor dengan filter, dan halaman kemajuan per operasi.
 - Papan angka di layar sentuh dan pemasangan sebagai aplikasi (PWA).
-- Server skor dan dashboard statistik di bawah `/mathcraft`, port `8788`.
+- Server skor dan dashboard statistik di bawah `/mathcraft`, port `8788`, sebagai container Docker.
 - Deploy otomatis ke GitHub Pages dari `main`.
