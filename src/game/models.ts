@@ -375,6 +375,12 @@ export function drawSlateFP(p: Pen, o: { t: number; left: number; right: number;
   }
 }
 
+/** Papan tulis pipih untuk layar tegak; hanya papannya, tanpa tangan. */
+export function drawSlateStrip(p: Pen, w: number, h: number, kick: number) {
+  p.part('rbox', 0xb07a45, 0, 0, -0.012, w, h, 0.018);
+  p.part('ball', 0xffc93c, 0, h / 2, 0, h * 0.2, h * 0.2, h * 0.2, { glow: 0.8 + kick * 10, line: 0.4 });
+}
+
 // ---------------------------------------------------------------- daftar tampilan
 
 export const LOOKS = {

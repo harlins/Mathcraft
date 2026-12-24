@@ -6,7 +6,7 @@ import { Hud, type MenuItem, el } from '../ui/hud';
 import { applyUpdate, canInstall, checkUpdate, install, isInstalledApp, updateReady } from '../pwa';
 import { DIFFICULTY, OPS_NAME, boardView, resultView, statsView, topView } from '../ui/stats-view';
 import { type Arena, Basket, type Debris, Missile, Prop, Puddle, type Target, Monster } from './entities';
-import { LOOKS, type LookName, drawHuman, drawMonster, drawSlateFP, restPose } from './models';
+import { LOOKS, type LookName, drawHuman, drawMonster, drawSlateFP, drawSlateStrip, restPose } from './models';
 import { type Op, POINTS, QuestionPicker, type Tier } from './math';
 import { type Board, type Filter, type ScoreEntry, flushScores, loadBoard, submitScore } from './scores';
 import { type Encounter, LEVEL, type PropSpawn, STAGES, type Spawn } from './stages';
@@ -895,10 +895,15 @@ export class Game implements Arena {
     return { pos: [a.x, 0, a.z], yaw };
   }
 
+  /** Layar tegak: papan tulis dipipihkan supaya monster tetap punya tempat. */
+  private get compact() {
+    return this.r.width / this.r.height < 0.85;
+  }
+
   private muzzle(): Vec3 {
     const inv = this.r.view;
     // Titik pemancar slate pada ruang kamera → dunia (rotasi view transpos).
-    const p: Vec3 = [0, -0.21, -1], e = this.camera().eye;
+    const p: Vec3 = [0, this.compact ? -Math.tan(FOV / 2) * 0.7 : -0.21, -1], e = this.camera().eye;
     return [0, 1, 2].map((i) => e[i] + inv[i * 4] * p[0] + inv[i * 4 + 1] * p[1] + inv[i * 4 + 2] * p[2]) as Vec3;
   }
 
@@ -945,16 +950,28 @@ export class Game implements Arena {
     const world = new Float32Array([v[0], v[4], v[8], 0, v[1], v[5], v[9], 0, v[2], v[6], v[10], 0, cam.eye[0], cam.eye[1], cam.eye[2], 1]);
     const p = r.penFx.reset(world);
     const walk = clamp(this.railSpeed / 5), w = this.scene.walk;
+    const compact = this.compact;
+    const key = `${this.typing.buffer}|${this.typing.locked?.label ?? ''}|${Math.floor(this.time * 2) % 2}|${compact}`;
+    if (key !== this.slateKey) {
+      this.slateKey = key;
+      this.paintSlate(compact);
+      r.texture(this.slate, this.slateTex);
+    }
+    if (compact) {
+      const Z = 0.77, H = Math.tan(cam.fov / 2) * Z, W = H * (r.width / r.height), bw = W * 1.5, bh = bw * 0.25;
+      p.move(Math.sin(w) * 0.004 * walk, -H * 0.97 + bh / 2 + Math.abs(Math.sin(w)) * 0.004 * walk - this.press.kick * 0.004, -Z);
+      drawSlateStrip(p, bw, bh, this.press.kick);
+      const q = new Float32Array(p.m);
+      for (let i = 0; i < 3; i++) {
+        q[i] *= bw * 0.94;
+        q[4 + i] *= bh * 0.76;
+      }
+      r.quads.push({ m: q, tex: this.slateTex, rect: [0, 0, 1, 1], glow: 1.15 });
+      return;
+    }
     p.move(Math.sin(w) * 0.008 * walk, -0.418 + Math.abs(Math.sin(w)) * 0.012 * walk + Math.sin(this.time * 1.7) * 0.003 - this.press.kick * 0.004, -0.77 + this.press.kick * 0.006);
     p.rx(0.7);
     drawSlateFP(p, { t: this.time, left: this.press.l, right: this.press.r, kick: this.press.kick });
-
-    const key = `${this.typing.buffer}|${this.typing.locked?.label ?? ''}|${Math.floor(this.time * 2) % 2}`;
-    if (key !== this.slateKey) {
-      this.slateKey = key;
-      this.paintSlate();
-      r.texture(this.slate, this.slateTex);
-    }
     p.move(0, 0.012, -0.17).rx(-0.62 + this.press.kick * 0.05).move(0, 0.107, 0.013);
     const q = new Float32Array(p.m);
     for (let i = 0; i < 3; i++) {
@@ -964,13 +981,32 @@ export class Game implements Arena {
     r.quads.push({ m: q, tex: this.slateTex, rect: [0, 0, 1, 1], glow: 1.15 });
   }
 
-  private paintSlate() {
+  private paintSlate(compact: boolean) {
     const g = this.slate.getContext('2d')!;
+    const H = compact ? 104 : 300;
+    if (this.slate.height !== H) this.slate.height = H;
     g.fillStyle = '#23443c';
-    g.fillRect(0, 0, 512, 300);
+    g.fillRect(0, 0, 512, H);
     g.textBaseline = 'middle';
     g.textAlign = 'center';
     const buf = this.typing.buffer, lock = this.typing.locked;
+    if (compact) {
+      // Satu baris: soal dan jawabannya berdampingan.
+      const ask = lock ? `${lock.label} = ` : '', idle = !buf;
+      g.font = `${idle ? 52 : 82}px "Jersey 10", sans-serif`;
+      if (idle) {
+        g.fillStyle = '#9ac8b0';
+        g.fillText('ketik jawabannya', 256, 54);
+        return;
+      }
+      const a = g.measureText(ask).width, b = g.measureText(`${buf}_`).width, x = 256 - (a + b) / 2;
+      g.textAlign = 'left';
+      g.fillStyle = '#9ac8b0';
+      g.fillText(ask, x, 54);
+      g.fillStyle = '#fff3d6';
+      g.fillText(buf + (Math.floor(this.time * 2) % 2 ? '_' : ''), x + a, 54);
+      return;
+    }
     g.fillStyle = '#9ac8b0';
     g.font = '38px "Jersey 10", sans-serif';
     g.fillText(!buf ? 'ketik jawabannya' : lock ? `${lock.label} =` : `${this.typing.candidates.length} monster cocok`, 256, 60);

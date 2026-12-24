@@ -267,6 +267,7 @@ export class Hud {
   }
 
   title(big: string, small: string, cls = '') {
+    this.tip.classList.remove('on');
     this.banner.className = `banner on ${cls}`;
     this.banner.replaceChildren(el('p', '', small), el('h2', '', big));
   }

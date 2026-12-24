@@ -222,6 +222,8 @@ summary { cursor: pointer; padding: 6px 0; }
 .touch { --kb: 0px; }
 .touch .keys { display: none; }
 .touch.playing { --key: clamp(54px, 9svh, 80px); --low: clamp(10px, 4svh, 40px); --kb: calc(2 * var(--key) + var(--low) + 14px); --lift: max(0px, var(--kb) - 120px); }
+/* Layar tegak: gambar berhenti tepat di atas tombol, supaya papan tulis pipih terlihat utuh. */
+@media (orientation: portrait) { .touch.playing { --lift: var(--kb); } }
 .touch.playing .keys { display: grid; }
 .touch .screen { bottom: var(--kb); }
 .touch .dialog { bottom: calc(var(--kb) + 8px); }
@@ -239,11 +241,15 @@ summary { cursor: pointer; padding: 6px 0; }
   .topscore h3 { font-size: 20px; margin-bottom: 2px; }
   .topscore li { font-size: 18px; padding: 0; }
   .topscore li:nth-child(n + 4) { display: none; }
+  /* Pita nama bos dan petunjuk mulai di bawah skor. */
+  .banner.bossname { top: 112px; }
+  .banner.bossname p { font-size: 15px; }
+  .tip { top: 112px; width: max-content; font-size: 17px; }
   .dialog { gap: 12px; padding: 10px; }
   .dialog img { width: 74px; height: 74px; }
   .dialog p { font-size: 16px; }
   .bossbar { top: 134px; width: 80vw; }
-  .combo { font-size: 14px; white-space: nowrap; }
+  .combo { font-size: 13px; white-space: nowrap; }
   .combo b { font-size: 28px; margin-right: 6px; }
   .life { width: 48vw; }
   .tag .word { font-size: 22px; }
