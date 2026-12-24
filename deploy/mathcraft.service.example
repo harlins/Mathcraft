@@ -1,0 +1,21 @@
+# /etc/systemd/system/mathcraft.service: ganti User dan WorkingDirectory bila perlu.
+[Unit]
+Description=Server MathCraft (skor, statistik, dashboard)
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/opt/mathcraft
+# IP LAN mesin ini, sama dengan proxy_pass di nginx.
+Environment=HOST=10.10.2.53
+Environment=PORT=8788
+Environment=BASE_PATH=/mathcraft
+Environment=DB_PATH=/var/lib/mathcraft/scores.db
+Environment=ALLOWED_ORIGINS=https://harlins.github.io
+Environment=GAME_URL=https://harlins.github.io/Mathcraft/
+StateDirectory=mathcraft
+ExecStart=/usr/bin/node server/server.ts
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

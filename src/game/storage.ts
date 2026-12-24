@@ -1,0 +1,104 @@
+import { type Facts, type MathRecorder, type OpStats, type Session, MIN_SOLVED, mergeFacts, mergeOps, noOps } from './stats';
+import type { ScoreEntry } from './scores';
+import type { GameEvent } from './telemetry';
+
+export interface Profile {
+  sessions: Session[];
+  ops: OpStats;
+  /** Soal yang masih sering salah. */
+  facts: Facts;
+}
+
+interface Save {
+  player: string;
+  difficulty: number;
+  /** Operasi tertinggi: 0 +, 1 −, 2 ×, 3 ÷. */
+  ops: number;
+  muted: boolean;
+  /** Stage tertinggi yang boleh dipilih (0-based). */
+  unlocked: number;
+  profiles: Record<string, Profile>;
+  scores: ScoreEntry[];
+  /** Skor yang belum terkirim ke server. */
+  pending: ScoreEntry[];
+  /** ID acak perangkat ini untuk statistik; dibuat saat event pertama. */
+  client: string;
+  /** Event statistik yang belum terkirim. */
+  events: GameEvent[];
+  /** Soal yang baru muncul, supaya permainan berikutnya memakai soal lain. */
+  recent: string[];
+  /** Sudah dipasang sebagai aplikasi dari browser ini. */
+  installed: boolean;
+}
+
+const KEY = 'mathcraft/v1';
+const MAX_SESSIONS = 300;
+
+const blank = (): Save => ({ player: '', difficulty: 0, ops: 0, muted: false, unlocked: 0, profiles: {}, scores: [], pending: [], client: '', events: [], recent: [], installed: false });
+
+export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+function load(): Save {
+  try {
+    return { ...blank(), ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Save>) };
+  } catch {
+    return blank();
+  }
+}
+
+export const save: Save = load();
+
+export function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(save));
+  } catch {
+    // Mode privat / kuota penuh: permainan tetap jalan, hanya tidak tersimpan.
+  }
+}
+
+/** Keadaan permainan di awal sebuah stage, supaya bisa diteruskan setelah update memuat ulang halaman. */
+export interface Checkpoint {
+  stage: number;
+  run: string;
+  score: number;
+  hp: number;
+  combo: number;
+  credits: number;
+}
+const CHECKPOINT = 'mathcraft/lanjut';
+
+/** true kalau berhasil disimpan. Memakai sessionStorage: hanya berlaku untuk tab ini. */
+export function keepCheckpoint(c: Checkpoint): boolean {
+  try {
+    sessionStorage.setItem(CHECKPOINT, JSON.stringify(c));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Ambil sekaligus hapus, jadi memuat ulang sendiri tidak mengulang stage dari titik ini. */
+export function takeCheckpoint(): Checkpoint | null {
+  try {
+    const raw = sessionStorage.getItem(CHECKPOINT);
+    sessionStorage.removeItem(CHECKPOINT);
+    return raw ? (JSON.parse(raw) as Checkpoint) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const profile = (name = save.player): Profile => (save.profiles[name] ??= { sessions: [], ops: noOps(), facts: {} });
+
+export function recordSession(rec: MathRecorder, stage: number, difficulty: number, score: number): Session | null {
+  const m = rec.metrics();
+  if (m.solved < MIN_SOLVED) return null;
+  const p = profile();
+  const s: Session = { ...m, at: Date.now(), stage, difficulty, ops: save.ops, score };
+  p.sessions.push(s);
+  p.sessions = p.sessions.slice(-MAX_SESSIONS);
+  p.ops = mergeOps(p.ops, rec.ops);
+  p.facts = mergeFacts(p.facts, rec.facts);
+  persist();
+  return s;
+}
