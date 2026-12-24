@@ -106,7 +106,8 @@ export class Game implements Arena {
     this.slateTex = r.gl.createTexture()!;
     this.paintPortraits();
     addEventListener('keydown', (e) => this.onKey(e));
-    addEventListener('pointerdown', () => this.audio.unlock());
+    // Untuk sentuhan, browser baru mengizinkan suara saat jari diangkat, bukan saat menyentuh.
+    for (const type of ['pointerdown', 'pointerup', 'touchend']) addEventListener(type, () => this.audio.unlock());
     addEventListener('blur', () => void this.pause());
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) return checkUpdate();
