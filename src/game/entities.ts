@@ -1,6 +1,6 @@
 import type { AudioEngine } from '../engine/audio';
 import { type Vec3, clamp, damp, lerp, rand, rgb, smooth } from '../engine/math';
-import type { Pen } from '../engine/pen';
+import { PAT, type Pen } from '../engine/pen';
 import { CELL, type Particles } from '../engine/sprites';
 import type { Op, Question } from './math';
 import { type Look, type LookName, LOOKS, type Pose, type Throw, drawBasket, drawChunk, drawMonster, drawThrow, restPose } from './models';
@@ -627,7 +627,17 @@ export class Basket extends Target {
   }
 }
 
-// ---------------------------------------------------------------- kendi madu & lampion kembang api
+// ---------------------------------------------------------------- tabung gas & toples madu
+
+/** Gambar piksel kecil di permukaan depan benda; titik berarti kosong. */
+function icon(p: Pen, rows: readonly string[], y: number, z: number, u: number) {
+  rows.forEach((line, r) => [...line].forEach((c, i) => {
+    if (c !== '.') p.part('box', INK[c], (i - (line.length - 1) / 2) * u, y + ((rows.length - 1) / 2 - r) * u, z, u * 1.02, u * 1.02, 0.014, { line: 0, glow: c === 'k' ? 0 : 0.3 });
+  }));
+}
+const INK: Record<string, number> = { r: 0xe8401f, o: 0xff9a1f, y: 0xffe04a, k: 0x22222a, b: 0x9ad8f0 };
+const FLAME = ['..r..', '.rr..', '.rrr.', 'rorrr', 'rooor', '.oyo.'];
+const BEE = ['..bb...', '.bbbb..', 'ykykyk.', 'ykykykk', 'ykykyk.'];
 
 export class Prop extends Target {
   readonly style: 'gas' | 'oil';
@@ -646,7 +656,7 @@ export class Prop extends Target {
     this.ask(q);
   }
   labelAt(): Vec3 {
-    return [this.at[0], 1.25, this.at[2]];
+    return [this.at[0], 1.6, this.at[2]];
   }
   aimAt(): Vec3 {
     return [this.at[0], 0.6, this.at[2]];
@@ -672,19 +682,27 @@ export class Prop extends Target {
   draw(p: Pen) {
     p.reset().move(...this.at).ry(this.yaw + Math.PI).rz(Math.sin(this.t * 40) * 0.08 * this.wobble);
     if (this.style === 'gas') {
-      // Lampion kembang api
-      const heat = this.done ? 4 : 0.6 + Math.sin(this.t * 4) * 0.25;
-      p.part('rbox', 0x8a5a34, 0, 0.06, 0, 0.5, 0.12, 0.5).part('sphere', 0xff5a4a, 0, 0.55, 0, 0.78, 0.84, 0.78, { glow: heat });
-      for (const y of [0.2, 0.9]) p.part('cyl', 0xffc93c, 0, y, 0, 0.44, 0.08, 0.44);
-      for (let i = 0; i < 4; i++) p.push().ry(i * 0.785).part('torus', 0xffc93c, 0, 0.55, 0, 0.79, 0.12, 0.79, { line: 0 }).pop();
-      p.rod(0x5a3c34, [0, 0.92, 0], [0.1, 1.12, 0], 0.02).part('ball', 0xffe98a, 0.1, 1.14, 0, 0.12, 0.12, 0.12, { glow: 3 });
+      // Tabung gas merah; belang kuning-hitam dan gambar api menandakan bahaya ledakan
+      const heat = this.done ? 3 : 0, blink = this.done || Math.sin(this.t * 5) > 0 ? 3 : 0.2;
+      p.part('box', 0x3a3a44, 0, 0.06, 0, 0.66, 0.12, 0.66).part('box', 0xd8321f, 0, 0.6, 0, 0.78, 0.96, 0.78, { glow: heat });
+      p.part('box', 0xd8321f, 0, 1.13, 0, 0.56, 0.12, 0.56, { glow: heat }).part('box', 0x8a8f9a, 0, 1.26, 0, 0.2, 0.16, 0.2);
+      for (const s of [-1, 1]) p.part('box', 0x3a3a44, s * 0.24, 1.3, 0, 0.07, 0.26, 0.4);
+      p.part('box', 0x3a3a44, 0, 1.42, 0, 0.55, 0.07, 0.4).part('box', 0xff3a1f, 0, 1.5, 0, 0.14, 0.12, 0.14, { glow: blink });
+      p.part('box', 0xffc93c, 0, 0.2, 0, 0.81, 0.15, 0.81, { line: 0.4 });
+      for (let i = 0; i < 4; i++) p.part('box', 0x22222a, -0.3 + i * 0.2, 0.2, 0.41, 0.1, 0.15, 0.012, { line: 0 });
+      p.part('box', 0xfff3d6, 0, 0.68, 0.395, 0.56, 0.62, 0.012, { line: 0.5 });
+      icon(p, FLAME, 0.68, 0.41, 0.085);
       return;
     }
-    // Kendi madu
-    const tip = this.done ? smooth(this.t / 0.35) : 0;
+    // Toples madu: tetesannya tebal dan sudah menggenang, jadi terlihat lengket
+    const tip = this.done ? smooth(this.t / 0.35) : 0, drip = 0.04 * Math.sin(this.t * 1.6);
+    if (tip === 0) p.part('box', 0xffa81a, 0.05, 0.02, 0.12, 1.3, 0.04, 1.15, { line: 0.4, glow: 0.15 }).part('box', 0xffa81a, 0.3, 0.02, 0.6, 0.5, 0.04, 0.4, { line: 0.4, glow: 0.15 });
     p.move(0, tip * 0.36, 0).rz((this.lx > 0 ? 1 : -1) * tip * 1.5);
-    p.part('sphere', 0xc4743a, 0, 0.48, 0, 0.92, 0.96, 0.92).part('cyl', 0xc4743a, 0, 0.96, 0, 0.5, 0.2, 0.5, { taper: 0.2 }).part('cyl', 0xffb52a, 0, 1.05, 0, 0.46, 0.06, 0.46, { glow: 0.6 });
-    p.part('ball', 0xffb52a, 0.12, 0.86, 0.32, 0.2, 0.42, 0.12, { glow: 0.5 }).part('ball', 0xffb52a, -0.1, 0.92, 0.3, 0.16, 0.26, 0.1, { glow: 0.5 });
+    p.part('box', 0xffa81a, 0, 0.5, 0, 0.86, 0.9, 0.86, { glow: 0.25 }).part('box', 0xfff0c0, 0, 1.0, 0, 0.7, 0.12, 0.7);
+    p.push().move(0, 1.14, 0).rz(0.1).part('box', 0x9a6234, 0, 0, 0, 0.92, 0.16, 0.92, { pat: PAT.wood }).pop();
+    for (const [x, h] of [[-0.33, 0.5], [-0.12, 0.26], [0.32, 0.38]]) p.part('box', 0xffc83a, x, 1.02 - h / 2 - drip, 0.45, 0.15, h, 0.08, { glow: 0.35, line: 0.5 });
+    p.part('box', 0xfff3d6, 0.02, 0.42, 0.436, 0.62, 0.5, 0.012, { line: 0.5 });
+    icon(p, BEE, 0.42, 0.45, 0.075);
   }
 }
 

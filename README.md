@@ -17,6 +17,14 @@ game ini tidak memakai aset Minecraft dan tidak terkait dengan Mojang atau Micro
 - Di antara soal yang tampil, tidak ada jawaban yang sama atau menjadi awalan jawaban lain.
   Kalau `12` ada di layar, `1` tidak akan muncul.
 
+Benda di arena juga membawa soal, dan labelnya menyebut efeknya:
+
+| Benda | Efek |
+|---|---|
+| Tabung gas merah | Meledak dan mengalahkan monster di dekatnya |
+| Toples madu | Tumpah dan memperlambat monster yang lewat |
+| Keranjang buah | Menambah nyawa |
+
 ### Dua pengaturan terpisah
 
 | Tingkat | Monster aktif | Kecepatan | Skor |
