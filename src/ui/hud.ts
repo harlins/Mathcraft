@@ -107,23 +107,19 @@ export class Hud {
     this.askUpright();
   }
 
-  /** Ponsel mendatar terlalu pendek untuk gambar dan papan ketik sekaligus. Tablet tidak terpengaruh. */
+  /** Ponsel hanya dimainkan tegak. Tablet tidak terpengaruh. */
   private askUpright() {
     const o = screen.orientation;
     if (!o || Math.min(screen.width, screen.height) >= 540) return;
-    const stay = el('button', '', 'Tetap mendatar');
-    stay.type = 'button';
-    const box = el('div', 'upright', el('i'), el('h2', '', 'Putar ponselmu'), el('p', '', 'Game ini lebih nyaman dimainkan dengan ponsel tegak.'), stay);
+    // Kunci sungguhan hanya diizinkan browser kalau game dipasang sebagai aplikasi; selain itu layar ini yang menahan.
+    const lock = (o as ScreenOrientation & { lock?: (to: string) => Promise<void> }).lock;
+    void lock?.call(o, 'portrait').catch(() => {});
+    const box = el('div', 'upright', el('i'), el('h2', '', 'Putar ponselmu'), el('p', '', 'Tegakkan ponselmu untuk lanjut bermain.'));
     box.setAttribute('role', 'alertdialog');
-    let accepted = false;
     const check = () => {
-      box.hidden = accepted || !o.type.startsWith('landscape');
+      box.hidden = !o.type.startsWith('landscape');
       if (!box.hidden) this.onPause();
     };
-    stay.addEventListener('click', () => {
-      accepted = true;
-      check();
-    });
     o.addEventListener('change', check);
     this.root.append(box);
     box.hidden = !o.type.startsWith('landscape');
@@ -206,7 +202,7 @@ export class Hud {
       const s = Math.min(1.25, Math.max(0.78, 1.45 - p.w * 0.045)) * (typing.locked === t ? 1.12 : 1);
       const w = (tag.root.offsetWidth || 60) * s, h = (tag.root.offsetHeight || 30) * s;
       const x = Math.min(W - w / 2 - 8, Math.max(w / 2 + 8, p.x * W));
-      let y = Math.min(H * 0.7, Math.max(h + roof, p.y * H));
+      let y = Math.min(H * 0.82, Math.max(h + roof, p.y * H));
       for (let k = 0; k < 8; k++) {
         const hit = placed.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 4 && y > q.y - q.h - 4 && y - h < q.y + 4);
         if (!hit) break;
