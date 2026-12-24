@@ -1,4 +1,5 @@
 import { type Facts, type MathRecorder, type OpStats, type Session, MIN_SOLVED, mergeFacts, mergeOps, noOps } from './stats';
+import { OLD_GRADE } from './math';
 import type { ScoreEntry } from './scores';
 import type { GameEvent } from './telemetry';
 
@@ -13,7 +14,10 @@ export interface Profile {
 
 interface Save {
   player: string;
+  /** Kecepatan monster: 0 santai, 1 normal, 2 cepat. */
   difficulty: number;
+  /** Tingkat soal (besar angka), indeks ke GRADES; −1 = belum pernah memilih. */
+  level: number;
   /** Operasi tertinggi: 0 +, 1 −, 2 ×, 3 ÷. */
   ops: number;
   muted: boolean;
@@ -36,13 +40,17 @@ interface Save {
 const KEY = 'mathcraft/v1';
 const MAX_SESSIONS = 300;
 
-const blank = (): Save => ({ player: '', difficulty: 0, ops: 0, muted: false, unlocked: 0, profiles: {}, scores: [], pending: [], client: '', events: [], recent: [], installed: false });
+const blank = (): Save => ({ player: '', difficulty: 0, level: -1, ops: 0, muted: false, unlocked: 0, profiles: {}, scores: [], pending: [], client: '', events: [], recent: [], installed: false });
 
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 function load(): Save {
   try {
-    return { ...blank(), ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Save>) };
+    const s: Save = { ...blank(), ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Save>) };
+    // Catatan dari sebelum ada tingkat soal.
+    for (const p of Object.values(s.profiles)) for (const x of [...p.sessions, ...(p.resume ? [p.resume] : [])]) x.level ??= OLD_GRADE;
+    for (const x of [...s.scores, ...s.pending]) x.level ??= OLD_GRADE;
+    return s;
   } catch {
     return blank();
   }
@@ -70,6 +78,7 @@ export interface Checkpoint {
 /** Titik lanjut permanen. `stage` sama dengan jumlah stage berarti tinggal akhir cerita. */
 export interface Resume extends Checkpoint {
   difficulty: number;
+  level: number;
   ops: number;
 }
 
@@ -117,7 +126,7 @@ export function recordSession(rec: MathRecorder, stage: number, difficulty: numb
   const m = rec.metrics();
   if (m.solved < MIN_SOLVED) return null;
   const p = profile();
-  const s: Session = { ...m, at: Date.now(), stage, difficulty, ops: save.ops, score };
+  const s: Session = { ...m, at: Date.now(), stage, difficulty, level: save.level, ops: save.ops, score };
   p.sessions.push(s);
   p.sessions = p.sessions.slice(-MAX_SESSIONS);
   p.ops = mergeOps(p.ops, rec.ops);

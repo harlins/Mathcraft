@@ -25,18 +25,35 @@ Benda di arena juga membawa soal, dan labelnya menyebut efeknya:
 | Toples madu | Tumpah dan memperlambat monster yang lewat |
 | Keranjang buah | Menambah nyawa |
 
-### Dua pengaturan terpisah
+### Tiga pengaturan terpisah
 
-| Tingkat | Monster aktif | Kecepatan | Skor |
+Pemain baru diajak memilih operasi dan tingkat lewat panduan singkat. Semuanya bisa diubah di menu.
+
+**TINGKAT** menentukan besar angka. Contoh untuk penjumlahan:
+
+| Tingkat | Monster | Bos | Skor |
 |---|---|---|---|
-| Mudah | 3 | lambat | ×1 |
-| Normal | 5 | sedang | ×1,5 |
-| Sulit | 7 | cepat | ×2 |
+| TK | 6 + 3 | 8 + 7 | ×0,5 |
+| Kelas 1-3 | 13 + 7 | 46 + 9 | ×0,75 |
+| Kelas 4-6 | 28 + 7 | 45 + 38 | ×1 |
+| SMP | 45 + 19 | 125 + 46 | ×1,5 |
+| SMA | 92 + 156 | 457 + 103 | ×2 |
+| Kuliah | 47 + 36 + 41 | 224 + 262 + 337 | ×3 |
 
-**Operasi** adalah slider `+` → `−` → `×` → `÷` yang bersifat kumulatif. Operasi di atas pilihan
+Monster otomatis lebih lambat di tingkat tinggi, supaya ada waktu berpikir.
+
+**KECEPATAN** mengatur laju dan jumlah monster:
+
+| Kecepatan | Monster aktif | Skor |
+|---|---|---|
+| Santai | 3 | ×1 |
+| Normal | 5 | ×1,5 |
+| Cepat | 7 | ×2 |
+
+**OPERASI** adalah slider `+` → `−` → `×` → `÷` yang bersifat kumulatif. Operasi di atas pilihan
 tidak pernah muncul, jadi game bisa ditamatkan dengan `+` saja. Monster kecil lebih sering memakai
-operasi yang mudah, bos yang sulit. Poin dasar: `+` 10, `−` 15, `×` 25, `÷` 30, lalu dikali tingkat
-dan combo (maksimal ×5).
+operasi yang mudah, bos yang sulit. Poin dasar: `+` 10, `−` 15, `×` 25, `÷` 30, lalu dikali tingkat,
+kecepatan, dan combo (maksimal ×5).
 
 ### Stage
 
@@ -103,7 +120,7 @@ Port yang dibuka Docker tidak melewati aturan `ufw` biasa. Untuk pengembangan ta
 | Endpoint | Isi |
 |---|---|
 | `GET /mathcraft` | Dashboard statistik |
-| `GET`, `POST /mathcraft/api/scores` | Leaderboard, dengan filter `difficulty` dan `ops` |
+| `GET`, `POST /mathcraft/api/scores` | Leaderboard, dengan filter `level` (tingkat), `difficulty` (kecepatan), dan `ops` |
 | `POST /mathcraft/api/events` | Statistik kiriman game |
 | `GET /mathcraft/api/stats` | Angka dashboard dalam JSON |
 | `GET /mathcraft/api/health` | Cek server hidup |

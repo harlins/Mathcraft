@@ -107,11 +107,12 @@ export function createGameServer(o: Options): Server {
       if (get && path === '/api/stats') return send(200, store.stats(days));
       if (get && path === '/api/scores') {
         const limit = Math.min(100, Math.max(1, Math.trunc(Number(url.searchParams.get('limit'))) || 10));
-        const level = url.searchParams.get('difficulty');
+        const speed = url.searchParams.get('difficulty'), level = url.searchParams.get('level');
         const ops = url.searchParams.get('ops');
         if (ops !== null && !/^[0-3]$/.test(ops)) return send(400, { error: 'ops harus 0 sampai 3' });
-        if (level !== null && !/^[012]$/.test(level)) return send(400, { error: 'difficulty harus 0, 1, atau 2' });
-        return send(200, { scores: store.topScores(limit, level === null ? null : Number(level), 0, ops === null ? null : Number(ops)) });
+        if (level !== null && !/^[0-5]$/.test(level)) return send(400, { error: 'level harus 0 sampai 5' });
+        if (speed !== null && !/^[012]$/.test(speed)) return send(400, { error: 'difficulty harus 0, 1, atau 2' });
+        return send(200, { scores: store.topScores(limit, speed === null ? null : Number(speed), 0, ops === null ? null : Number(ops), level === null ? null : Number(level)) });
       }
       if (post && path === '/api/scores') {
         const body = await readJson(MAX_SCORE);

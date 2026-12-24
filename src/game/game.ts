@@ -4,10 +4,10 @@ import type { Camera, PointLight, Post, Renderer } from '../engine/renderer';
 import { CELL, Particles, letterCell } from '../engine/sprites';
 import { Hud, type MenuItem, el } from '../ui/hud';
 import { applyUpdate, canInstall, checkUpdate, install, isInstalledApp, updateReady } from '../pwa';
-import { DIFFICULTY, OPS_NAME, boardView, resultView, statsView, topView } from '../ui/stats-view';
+import { DIFFICULTY, GRADE_NAME, OPS_NAME, boardView, resultView, statsView, topView } from '../ui/stats-view';
 import { type Arena, Basket, type Debris, Missile, Prop, Puddle, type Target, Monster } from './entities';
 import { LOOKS, type LookName, drawHuman, drawMonster, drawSlateFP, restPose } from './models';
-import { type Op, POINTS, QuestionPicker, type Tier } from './math';
+import { type Op, POINTS, QuestionPicker, type Tier, GRADES, OLD_GRADE, example } from './math';
 import { type Board, type Filter, type ScoreEntry, flushScores, loadBoard, submitScore } from './scores';
 import { type Encounter, LEVEL, type PropSpawn, STAGES, type Spawn } from './stages';
 import { MathRecorder, weakFacts } from './stats';
@@ -129,6 +129,10 @@ export class Game implements Arena {
     if (!save.player) await this.rename();
     // Ada titik lanjut kalau halaman baru saja dimuat ulang oleh update di antara dua stage.
     let back = takeCheckpoint();
+    if (save.level < 0) {
+      if (back) save.level = OLD_GRADE;
+      else await this.guide();
+    }
     for (;;) {
       const updated = back !== null;
       const pick = back ?? (await this.titleMenu());
@@ -190,22 +194,24 @@ export class Game implements Arena {
       const saved = profile().resume;
       const items: MenuItem<string>[] = [
         ...(saved ? [{ word: 'LANJUTKAN', value: 'resume', hint: `${saved.stage < STAGES.length ? `Stage ${saved.stage + 1}` : 'Akhir cerita'} · skor ${saved.score.toLocaleString('id-ID')}`, primary: true }] : []),
-        { word: 'MULAI', value: 'start', hint: saved ? 'Dari stage 1' : `Stage 1 · ${DIFFICULTY[save.difficulty]}`, primary: !saved },
+        { word: 'MULAI', value: 'start', hint: saved ? 'Dari stage 1' : `${GRADE_NAME[save.level]} · ${OPS_NAME[save.ops]}`, primary: !saved },
         ...(save.unlocked > 0 ? [{ word: 'PILIH STAGE', value: 'stage', hint: `Sampai stage ${save.unlocked + 1}` }] : []),
         ...(canInstall() ? [{ word: 'PASANG', value: 'install', hint: 'Jadikan aplikasi' }] : []),
-        { word: 'TINGKAT', value: 'level', hint: DIFFICULTY[save.difficulty] },
+        { word: 'TINGKAT', value: 'level', hint: GRADE_NAME[save.level] },
+        { word: 'KECEPATAN', value: 'speed', hint: DIFFICULTY[save.difficulty] },
         { word: 'OPERASI', value: 'ops', hint: OPS_NAME[save.ops] },
         { word: 'KEMAJUAN', value: 'stats', hint: 'Indeks Hitung' },
         { word: 'RANKING', value: 'board', hint: 'Papan skor' },
         { word: 'GANTI NAMA', value: 'name', hint: save.player },
         { word: save.muted ? 'BUNYIKAN' : 'SENYAP', value: 'mute', hint: save.muted ? 'Suara mati' : 'Suara nyala' },
       ];
-      const pick = await this.hud.choose('home', [logo, el('p', 'lead', 'Hitung soal di atas kepala monster, ketik jawabannya, selamatkan semua angka!'), this.topBoard()], items);
+      const pick = await this.hud.choose('home', [logo, el('p', 'lead', 'Tambah, kurang, kali, bagi! Hitung soal di atas kepala monster, lalu ketik jawabannya.'), this.topBoard()], items);
       this.audio.unlock();
       this.audio.chime([76, 83]);
       if (pick === 'resume' && saved) {
         // Tingkat dan operasinya mengikuti permainan yang disimpan, supaya skornya tetap adil.
         save.difficulty = saved.difficulty;
+        save.level = saved.level;
         save.ops = saved.ops;
         persist();
         return saved;
@@ -217,11 +223,12 @@ export class Game implements Arena {
           { word: 'BALIK', value: -1, primary: true },
         ]);
         if (s >= 0) return s;
-      } else if (pick === 'level') {
-        save.difficulty = await this.hud.choose('', [el('h2', '', 'Tingkat kesulitan'), el('p', 'help', 'Mengatur kecepatan dan jumlah monster. Jenis soalnya diatur di menu OPERASI.')], [
-          { word: 'MUDAH', value: 0, hint: 'Monster santai, maksimal 3 · skor ×1', primary: save.difficulty === 0 },
+      } else if (pick === 'level') await this.pickGrade();
+      else if (pick === 'speed') {
+        save.difficulty = await this.hud.choose('', [el('h2', '', 'Kecepatan monster'), el('p', 'help', 'Santai cocok untuk pemula, dan untuk yang ingin berpikir tenang dengan angka besar.')], [
+          { word: 'SANTAI', value: 0, hint: 'Maksimal 3 monster · skor ×1', primary: save.difficulty === 0 },
           { word: 'NORMAL', value: 1, hint: 'Maksimal 5 monster · skor ×1,5', primary: save.difficulty === 1 },
-          { word: 'SULIT', value: 2, hint: 'Cepat, maksimal 7 monster · skor ×2', primary: save.difficulty === 2 },
+          { word: 'CEPAT', value: 2, hint: 'Maksimal 7 monster · skor ×2', primary: save.difficulty === 2 },
         ]);
         persist();
       } else if (pick === 'ops') {
@@ -243,17 +250,44 @@ export class Game implements Arena {
     }
   }
 
+  /** Panduan singkat, sekali saja: operasi dulu, lalu tingkat, supaya semua pilihan terlihat sejak awal. */
+  private async guide() {
+    const ex = (op: Op) => example(op, 'small', 1);
+    save.ops = await this.hud.choose('', [
+      el('h2', '', `Halo, ${save.player}!`),
+      el('p', '', 'Di sini kamu bisa berlatih tambah, kurang, kali, dan bagi.'),
+      el('p', 'help', 'Langkah 1 dari 2: mau berlatih sampai mana? Bisa diubah kapan saja di menu OPERASI.'),
+    ], [
+      { word: 'TAMBAH', value: 0, hint: `+ saja, misalnya ${ex(0)}`, primary: save.ops === 0 },
+      { word: 'KURANG', value: 1, hint: `+ −, misalnya ${ex(1)}`, primary: save.ops === 1 },
+      { word: 'KALI', value: 2, hint: `+ − ×, misalnya ${ex(2)}`, primary: save.ops === 2 },
+      { word: 'BAGI', value: 3, hint: `+ − × ÷, misalnya ${ex(3)}`, primary: save.ops === 3 },
+    ]);
+    await this.pickGrade('Langkah 2 dari 2: seberapa besar angkanya? Dewasa dan lansia bebas pilih yang terasa menantang. Bisa diubah di menu TINGKAT.');
+  }
+
+  /** Pilih besar angka. Contohnya memakai operasi tertinggi yang sedang dipilih. */
+  private async pickGrade(help = 'Menentukan besar angkanya. Dewasa dan lansia bebas pilih yang terasa menantang.') {
+    const op = save.ops as Op, now = Math.max(0, save.level);
+    save.level = await this.hud.choose('grades', [el('h2', '', 'Pilih tingkat'), el('p', 'help', help)],
+      GRADES.map((g, i) => ({ word: g.name.toUpperCase(), value: i, hint: `${example(op, 'small', i)} · bos\u00a0${example(op, 'big', i)}`, primary: i === now })));
+    persist();
+  }
+
   private async showBoard(mine?: string) {
-    const f: Filter = { difficulty: null, ops: null };
+    const f: Filter = { level: null, difficulty: null, ops: null };
+    const turn = (v: number | null, count: number) => (v === null ? 0 : v + 1 < count ? v + 1 : null);
     for (;;) {
       const next = await this.hud.choose('wide', boardView(await loadBoard(f), f, mine), [
-        { word: 'TINGKAT', value: 'level', hint: f.difficulty === null ? 'Semua' : DIFFICULTY[f.difficulty] },
+        { word: 'TINGKAT', value: 'level', hint: f.level === null ? 'Semua' : GRADE_NAME[f.level] },
+        { word: 'KECEPATAN', value: 'speed', hint: f.difficulty === null ? 'Semua' : DIFFICULTY[f.difficulty] },
         { word: 'OPERASI', value: 'ops', hint: f.ops === null ? 'Semua' : OPS_NAME[f.ops] },
         { word: 'BALIK', value: 'back', primary: true },
       ]);
       if (next === 'back') return;
-      if (next === 'level') f.difficulty = f.difficulty === null ? 0 : f.difficulty < 2 ? f.difficulty + 1 : null;
-      else f.ops = f.ops === null ? 0 : f.ops < 3 ? f.ops + 1 : null;
+      if (next === 'level') f.level = turn(f.level, GRADES.length);
+      else if (next === 'speed') f.difficulty = turn(f.difficulty, LEVEL.length);
+      else f.ops = turn(f.ops, OPS_NAME.length);
     }
   }
 
@@ -262,7 +296,7 @@ export class Game implements Arena {
     const box = el('aside', 'topscore');
     const show = (b: Board) => box.replaceChildren(...topView(b, (e) => save.scores.some((s) => s.id === e.id)));
     if (this.top) show(this.top);
-    void loadBoard({ difficulty: null, ops: null }).then((b) => show((this.top = b)));
+    void loadBoard({ level: null, difficulty: null, ops: null }).then((b) => show((this.top = b)));
     return box;
   }
 
@@ -279,7 +313,7 @@ export class Game implements Arena {
       this.combo = back.combo;
       this.credits = back.credits;
       this.hud.toast(welcome);
-    } else track({ type: 'play', run: this.runId, stage: from + 1, difficulty: save.difficulty, ops: save.ops, pwa: isInstalledApp() });
+    } else track({ type: 'play', run: this.runId, stage: from + 1, difficulty: save.difficulty, level: save.level, ops: save.ops, pwa: isInstalledApp() });
     for (let i = from; i < STAGES.length; i++) {
       // Yang baru saja dimuat ulang tidak dimuat ulang lagi, supaya tidak pernah berputar-putar.
       const resumed = back !== null && i === from;
@@ -306,8 +340,8 @@ export class Game implements Arena {
     const def = STAGES[i], ch = CHAPTERS[i];
     await this.fade(1);
     this.load(i);
-    this.speed = def.speed * LEVEL[save.difficulty].speed;
-    this.rec = new MathRecorder();
+    this.speed = def.speed * LEVEL[save.difficulty].speed * GRADES[save.level].pace;
+    this.rec = new MathRecorder(GRADES[save.level].ease);
     this.kills = 0;
     this.weak = weakFacts(profile().facts);
     const scoreAt = this.score;
@@ -352,7 +386,7 @@ export class Game implements Arena {
     if (this.stageStart === null) return;
     const m = this.rec.metrics();
     track({
-      type: 'stage', run: this.runId, stage: this.stage + 1, difficulty: save.difficulty, ops: save.ops, outcome, seconds: Math.round(this.time - this.stageStart),
+      type: 'stage', run: this.runId, stage: this.stage + 1, difficulty: save.difficulty, level: save.level, ops: save.ops, outcome, seconds: Math.round(this.time - this.stageStart),
       solved: m.solved, perAnswer: Math.round(m.seconds * 10) / 10, accuracy: m.accuracy, kills: this.kills, revives: this.revives,
       byOp: this.rec.ops.map((o) => [o.n, o.err, Math.round(o.ms)]),
     });
@@ -362,12 +396,12 @@ export class Game implements Arena {
   private async results(i: number, scoreAt: number) {
     const p = profile(), prev = p.sessions.at(-1) ?? null;
     const m = this.rec.metrics();
-    const bonus = Math.round(m.accuracy * 200 * LEVEL[save.difficulty].points);
+    const bonus = Math.round(m.accuracy * 200 * this.worth);
     this.score += bonus;
     const session = recordSession(this.rec, i, save.difficulty, this.score - scoreAt);
     // Sebelum layar hasil: tab boleh ditutup kapan saja sesudah ini.
-    keepResume({ stage: i + 1, run: this.runId, score: Math.round(this.score), hp: this.rested(), combo: this.combo, credits: this.credits, difficulty: save.difficulty, ops: save.ops }, STAGES.length);
-    const g = m.accuracy * 85 + Math.min(15, Math.max(0, 15 - m.seconds));
+    keepResume({ stage: i + 1, run: this.runId, score: Math.round(this.score), hp: this.rested(), combo: this.combo, credits: this.credits, difficulty: save.difficulty, level: save.level, ops: save.ops }, STAGES.length);
+    const g = m.accuracy * 85 + Math.min(15, Math.max(0, 15 - m.seconds * GRADES[save.level].ease));
     const rank = g >= 92 ? 'S' : g >= 82 ? 'A' : g >= 70 ? 'B' : g >= 58 ? 'C' : 'D';
     this.audio.chime();
     await this.ask('', resultView(`Stage ${i + 1} selesai · bonus akurasi +${bonus.toLocaleString('id-ID')}`, { score: this.score, kills: this.kills, session, prev, facts: profile().facts, rank }), [
@@ -395,7 +429,7 @@ export class Game implements Arena {
   private async finishRun(stage: number) {
     const last = profile().sessions.at(-1);
     const e: ScoreEntry = {
-      id: newId(), name: save.player, score: Math.round(this.score), stage, difficulty: save.difficulty,
+      id: newId(), name: save.player, score: Math.round(this.score), stage, difficulty: save.difficulty, level: save.level,
       ops: save.ops, seconds: Math.round((last?.seconds ?? 0) * 10) / 10, accuracy: last?.accuracy ?? 0, index: last?.index ?? 0, at: Date.now(),
     };
     dropResume(this.runId);
@@ -504,7 +538,7 @@ export class Game implements Arena {
 
   /** Soal yang jawabannya tidak bentrok dengan target lain; null kalau sedang tidak ada. */
   private question(tier: Tier) {
-    return this.picker.pick({ max: save.ops as Op, tier, active: this.activeKeys(), typed: this.typing.buffer, weak: this.weak });
+    return this.picker.pick({ max: save.ops as Op, tier, grade: save.level, active: this.activeKeys(), typed: this.typing.buffer, weak: this.weak });
   }
 
   private spawn(s: Spawn): boolean {
@@ -592,7 +626,7 @@ export class Game implements Arena {
       if (boss.dead) for (const z of this.monsters) if (!z.dead) this.defeat(z, true);
       return boss.gone && this.monsters.length === 0 && !this.down;
     });
-    this.score += 200 * LEVEL[save.difficulty].points;
+    this.score += 200 * this.worth;
     this.audio.music(STAGES[this.stage].env);
     this.audio.chime();
     await this.endFight();
@@ -617,9 +651,13 @@ export class Game implements Arena {
   private get mult() {
     return Math.min(5, 1 + Math.floor(this.combo / 10));
   }
-  /** Poin satu soal: operasi × tingkat kesulitan × combo. */
+  /** Pengali skor dari kecepatan dan tingkat soal. */
+  private get worth() {
+    return LEVEL[save.difficulty].points * GRADES[save.level].points;
+  }
+  /** Poin satu soal: operasi × kecepatan × tingkat × combo. */
   private points(t: Target) {
-    return Math.round(POINTS[t.op] * LEVEL[save.difficulty].points * this.mult);
+    return Math.round(POINTS[t.op] * this.worth * this.mult);
   }
 
   private reward(z: Monster) {
@@ -997,6 +1035,9 @@ export class Game implements Arena {
     const ask = lock ? `${lock.label} = ` : '';
     g.textAlign = 'left';
     g.font = '82px "Jersey 10", sans-serif';
+    // Soal tiga angka bisa lebih lebar dari papannya.
+    const wide = g.measureText(`${ask}${buf}_`).width;
+    if (wide > 480) g.font = `${Math.floor((82 * 480) / wide)}px "Jersey 10", sans-serif`;
     const a = g.measureText(ask).width, x = 256 - (a + g.measureText(`${buf}_`).width) / 2;
     g.fillText(ask, x, 54);
     g.fillStyle = '#fff3d6';

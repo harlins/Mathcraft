@@ -29,13 +29,15 @@ export interface Session extends Metrics {
   at: number;
   stage: number;
   difficulty: number;
+  /** Tingkat soal. */
+  level: number;
   ops: number;
   score: number;
 }
 
 /** Di bawah ini datanya terlalu sedikit untuk dicatat sebagai sesi. */
 export const MIN_SOLVED = 5;
-const SLOWEST = 30_000;
+const SLOWEST = 60_000;
 
 /** 60 poin akurasi di atas 50%, 40 poin kecepatan: penuh di 2 detik, habis di 12 detik. */
 export const mathIndex = (accuracy: number, seconds: number) =>
@@ -52,6 +54,9 @@ export class MathRecorder {
   wrong = 0;
   private times: number[] = [];
   private since: number | null = null;
+
+  /** ease < 1: angka besar boleh dijawab lebih lama tanpa menurunkan indeks. */
+  constructor(private ease = 1) {}
 
   /** Ada soal di layar: mulai hitung waktu. */
   ready(now: number) {
@@ -79,7 +84,7 @@ export class MathRecorder {
   metrics(): Metrics {
     const solved = this.times.length, accuracy = solved ? solved / (solved + this.wrong) : 0;
     const seconds = ([...this.times].sort((a, b) => a - b)[Math.floor(solved / 2)] ?? 0) / 1000;
-    return { solved, accuracy, seconds, index: solved ? mathIndex(accuracy, seconds) : 0 };
+    return { solved, accuracy, seconds, index: solved ? mathIndex(accuracy, seconds * this.ease) : 0 };
   }
 }
 

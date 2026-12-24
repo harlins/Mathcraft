@@ -9,7 +9,10 @@ export interface Score {
   score: number;
   /** 1..5, atau 6 kalau tamat. */
   stage: number;
+  /** Kecepatan: 0 santai, 1 normal, 2 cepat. */
   difficulty: number;
+  /** Tingkat soal 0..5. */
+  level: number;
   /** Operasi tertinggi: 0 +, 1 −, 2 ×, 3 ÷. */
   ops: number;
   seconds: number;
@@ -21,6 +24,9 @@ export interface Score {
 export const PLATFORMS = ['android', 'ios', 'web'] as const;
 export const OUTCOMES = ['clear', 'dead', 'quit'] as const;
 export const STAGE_COUNT = 5;
+export const LEVEL_COUNT = 6;
+/** Data lama dan game versi lama tidak menyebut tingkat soal; angkanya setara Kelas 4-6. */
+const OLD_LEVEL = 2;
 const MAX_EVENTS = 50;
 /** Hari di dashboard dihitung menurut WIB. */
 const WIB = 7 * 3_600_000;
@@ -33,6 +39,7 @@ const num = (o: Row, k: string, min: number, max: number, int = true): number | 
   const n = o[k];
   return typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max && (!int || Number.isInteger(n)) ? n : null;
 };
+const levelOf = (o: Row) => (o.level === undefined ? OLD_LEVEL : num(o, 'level', 0, LEVEL_COUNT - 1));
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{8,64}$/.test(v);
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null => list.find((x) => x === v) ?? null;
 
@@ -41,11 +48,11 @@ export function parseScore(o: unknown, now = Date.now()): Score | null {
   if (!isRow(o)) return null;
   const name = typeof o.name === 'string' ? o.name.trim().toUpperCase() : '';
   if (!/^[A-Z0-9 ._-]{1,12}$/.test(name) || !isId(o.id)) return null;
-  const score = num(o, 'score', 0, 2_000_000), stage = num(o, 'stage', 1, STAGE_COUNT + 1), difficulty = num(o, 'difficulty', 0, 2);
+  const score = num(o, 'score', 0, 2_000_000), stage = num(o, 'stage', 1, STAGE_COUNT + 1), difficulty = num(o, 'difficulty', 0, 2), level = levelOf(o);
   const ops = num(o, 'ops', 0, 3), seconds = num(o, 'seconds', 0, 60, false), accuracy = num(o, 'accuracy', 0, 1, false), index = num(o, 'index', 0, 100);
   const at = num(o, 'at', 1_600_000_000_000, now + DAY);
-  if (score === null || stage === null || difficulty === null || ops === null || seconds === null || accuracy === null || index === null || at === null) return null;
-  return { id: o.id, name, score, stage, difficulty, ops, seconds, accuracy, index, at };
+  if (score === null || stage === null || difficulty === null || level === null || ops === null || seconds === null || accuracy === null || index === null || at === null) return null;
+  return { id: o.id, name, score, stage, difficulty, level, ops, seconds, accuracy, index, at };
 }
 
 export interface StageStat {
@@ -83,7 +90,7 @@ export interface Stats {
   stages: StageStat[];
   operations: OpStat[];
   platforms: PlatformStat[];
-  /** Sepuluh besar per tingkat kesulitan: Mudah, Normal, Sulit. */
+  /** Sepuluh besar per tingkat soal, dari TK sampai Kuliah. */
   leaderboards: Score[][];
 }
 
@@ -111,6 +118,10 @@ export class Store {
         run TEXT NOT NULL, stage INTEGER NOT NULL, op INTEGER NOT NULL, solved INTEGER NOT NULL, wrong INTEGER NOT NULL,
         ms INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (run, stage, op));
       CREATE TABLE IF NOT EXISTS installs (client TEXT PRIMARY KEY, platform TEXT NOT NULL, at INTEGER NOT NULL);`);
+    // Database dari sebelum ada tingkat soal: tambah kolomnya, baris lama dianggap Kelas 4-6.
+    for (const table of ['scores', 'runs', 'stages'])
+      if (!this.db.prepare(`PRAGMA table_info(${table})`).all().some((c) => (c as Row).name === 'level'))
+        this.db.exec(`ALTER TABLE ${table} ADD COLUMN level INTEGER NOT NULL DEFAULT ${OLD_LEVEL}`);
   }
 
   close() {
@@ -119,12 +130,12 @@ export class Store {
 
   /** OR IGNORE: kiriman ulang dari browser yang sempat offline tidak dobel. */
   addScore(s: Score) {
-    this.db.prepare('INSERT OR IGNORE INTO scores VALUES (?,?,?,?,?,?,?,?,?,?)').run(s.id, s.name, s.score, s.stage, s.difficulty, s.ops, s.seconds, s.accuracy, s.index, s.at);
+    this.db.prepare('INSERT OR IGNORE INTO scores VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(s.id, s.name, s.score, s.stage, s.difficulty, s.ops, s.seconds, s.accuracy, s.index, s.at, s.level);
   }
 
-  /** null = semua tingkat atau semua operasi. */
-  topScores(limit: number, difficulty: number | null = null, since = 0, ops: number | null = null): Score[] {
-    return this.db.prepare('SELECT id, name, score, stage, difficulty, ops, seconds, accuracy, idx AS "index", at FROM scores WHERE at >= ? AND difficulty = coalesce(?, difficulty) AND ops = coalesce(?, ops) ORDER BY score DESC, at ASC LIMIT ?').all(since, difficulty, ops, limit) as unknown as Score[];
+  /** null = tidak disaring. */
+  topScores(limit: number, difficulty: number | null = null, since = 0, ops: number | null = null, level: number | null = null): Score[] {
+    return this.db.prepare('SELECT id, name, score, stage, difficulty, level, ops, seconds, accuracy, idx AS "index", at FROM scores WHERE at >= ? AND difficulty = coalesce(?, difficulty) AND ops = coalesce(?, ops) AND level = coalesce(?, level) ORDER BY score DESC, at ASC LIMIT ?').all(since, difficulty, ops, level, limit) as unknown as Score[];
   }
 
   /**
@@ -154,10 +165,10 @@ export class Store {
       this.db.prepare('INSERT OR IGNORE INTO installs VALUES (?,?,?)').run(client, platform, at);
       return true;
     }
-    const stage = num(e, 'stage', 1, STAGE_COUNT), difficulty = num(e, 'difficulty', 0, 2), ops = num(e, 'ops', 0, 3);
-    if (!isId(e.run) || stage === null || difficulty === null || ops === null) return false;
+    const stage = num(e, 'stage', 1, STAGE_COUNT), difficulty = num(e, 'difficulty', 0, 2), level = levelOf(e), ops = num(e, 'ops', 0, 3);
+    if (!isId(e.run) || stage === null || difficulty === null || level === null || ops === null) return false;
     if (e.type === 'play') {
-      this.db.prepare('INSERT OR IGNORE INTO runs VALUES (?,?,?,?,?,?,?,?)').run(e.run, client, platform, e.pwa === true ? 1 : 0, difficulty, ops, stage, at);
+      this.db.prepare('INSERT OR IGNORE INTO runs VALUES (?,?,?,?,?,?,?,?,?)').run(e.run, client, platform, e.pwa === true ? 1 : 0, difficulty, ops, stage, at, level);
       return true;
     }
     if (e.type !== 'stage') return false;
@@ -166,11 +177,11 @@ export class Store {
     const kills = num(e, 'kills', 0, 1000), revives = num(e, 'revives', 0, 9);
     if (!outcome || seconds === null || solved === null || perAnswer === null || accuracy === null || kills === null || revives === null) return false;
     // Tab yang ditutup dilaporkan 'quit'. Kalau ternyata dibuka lagi dan diteruskan, hasil terakhir yang berlaku.
-    const done = this.db.prepare(`INSERT INTO stages VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (run, stage) DO UPDATE SET
+    const done = this.db.prepare(`INSERT INTO stages VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (run, stage) DO UPDATE SET
       outcome = excluded.outcome, seconds = excluded.seconds, solved = excluded.solved, per_answer = excluded.per_answer, accuracy = excluded.accuracy,
       kills = excluded.kills, revives = excluded.revives, at = excluded.at
       WHERE client = excluded.client AND at <= excluded.at`)
-      .run(e.run, stage, client, difficulty, ops, outcome, seconds, solved, perAnswer, accuracy, kills, revives, at);
+      .run(e.run, stage, client, difficulty, ops, outcome, seconds, solved, perAnswer, accuracy, kills, revives, at, level);
     // Rincian per operasi hanya ikut kalau hasil stage-nya memang diterima.
     if (done.changes && Array.isArray(e.byOp))
       e.byOp.slice(0, 4).forEach((r: unknown, op) => {
@@ -209,7 +220,7 @@ export class Store {
       stages: Array.from({ length: STAGE_COUNT }, (_, i) => perStage.find((s) => s.stage === i + 1) ?? { stage: i + 1, plays: 0, clear: 0, dead: 0, quit: 0, perAnswer: null, accuracy: null, seconds: null }),
       operations: [0, 1, 2, 3].map((op) => perOp.find((o) => o.op === op) ?? { op, solved: 0, wrong: 0, seconds: null }),
       platforms,
-      leaderboards: [0, 1, 2].map((d) => this.topScores(10, d, since)),
+      leaderboards: Array.from({ length: LEVEL_COUNT }, (_, level) => this.topScores(10, null, since, null, level)),
     };
   }
 

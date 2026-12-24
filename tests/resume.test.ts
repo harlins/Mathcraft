@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { type Resume, dropResume, keepResume, profile, save } from '../src/game/storage';
 
-const at = (stage: number, run: string): Resume => ({ stage, run, score: 500, hp: 80, combo: 7, credits: 2, difficulty: 1, ops: 2 });
+const at = (stage: number, run: string): Resume => ({ stage, run, score: 500, hp: 80, combo: 7, credits: 2, difficulty: 1, level: 3, ops: 2 });
 
 it('titik lanjut terpisah per pemain dan membuka stage berikutnya', () => {
   save.player = 'NARA';

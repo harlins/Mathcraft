@@ -7,7 +7,10 @@ export interface ScoreEntry {
   score: number;
   /** 1..5, atau 6 kalau tamat. */
   stage: number;
+  /** Kecepatan monster. */
   difficulty: number;
+  /** Tingkat soal. */
+  level: number;
   /** Operasi tertinggi yang dipilih: 0 +, 1 −, 2 ×, 3 ÷. */
   ops: number;
   /** Median detik per jawaban. */
@@ -38,7 +41,12 @@ export async function flushScores(): Promise<void> {
 }
 
 export function submitScore(e: ScoreEntry): Promise<void> {
-  save.scores = [...Array(12).keys()].flatMap((i) => rank([...save.scores, e].filter((s) => s.difficulty === i % 3 && s.ops === Math.floor(i / 3))).slice(0, 10));
+  // Sepuluh besar untuk tiap gabungan pengaturan, supaya setiap saringan tetap terisi.
+  const count: Record<string, number> = {};
+  save.scores = rank([...save.scores, e]).filter((s) => {
+    const key = `${s.difficulty}${s.level}${s.ops}`;
+    return (count[key] = (count[key] ?? 0) + 1) <= TOP;
+  });
   if (API) save.pending = [...save.pending, e].slice(-50);
   persist();
   return flushScores();
@@ -46,18 +54,21 @@ export function submitScore(e: ScoreEntry): Promise<void> {
 
 /** Saringan papan skor; null = semua. */
 export interface Filter {
+  level: number | null;
   difficulty: number | null;
   ops: number | null;
 }
 
 export async function loadBoard(f: Filter): Promise<Board> {
   if (API) {
+    const query = new URLSearchParams({ limit: String(TOP) });
+    for (const k of ['level', 'difficulty', 'ops'] as const) if (f[k] !== null) query.set(k, String(f[k]));
     try {
-      const body = (await (await call(`/scores?limit=${TOP}${f.difficulty === null ? '' : `&difficulty=${f.difficulty}`}${f.ops === null ? '' : `&ops=${f.ops}`}`)).json()) as { scores: ScoreEntry[] };
+      const body = (await (await call(`/scores?${query}`)).json()) as { scores: ScoreEntry[] };
       return { entries: body.scores, online: true };
     } catch {
       // Server tidak terjangkau: tampilkan skor lokal.
     }
   }
-  return { entries: rank(save.scores.filter((s) => (f.difficulty === null || s.difficulty === f.difficulty) && (f.ops === null || s.ops === f.ops))).slice(0, TOP), online: false };
+  return { entries: rank(save.scores.filter((s) => (['level', 'difficulty', 'ops'] as const).every((k) => f[k] === null || s[k] === f[k]))).slice(0, TOP), online: false };
 }
