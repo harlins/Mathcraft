@@ -521,7 +521,9 @@ export class Game implements Arena {
     for (const p of list) {
       const q = this.question('small');
       if (!q) continue;
-      const prop = new Prop(p, q, this);
+      // Layar tegak lebih sempit: geser benda ke dalam supaya bentuknya terlihat utuh.
+      const edge = Math.tan(FOV / 2) * (this.r.width / this.r.height) * p.z - 1.25;
+      const prop = new Prop({ ...p, x: Math.sign(p.x) * Math.min(Math.abs(p.x), Math.max(1, edge)) }, q, this);
       this.add(prop);
       this.scenery.push(prop);
     }
@@ -669,7 +671,7 @@ export class Game implements Arena {
     this.puddles.push(new Puddle(lx * 0.45, d, at));
     this.fx.emit(at[0], 0.4, at[2], { n: 22, cell: CELL.splat, color: [rgb(0xd88a1a), rgb(0xffc85a)], size: [0.12, 0.3], speed: [1.5, 5], gravity: 9, life: [0.5, 0.9], floor: true });
     this.audio.pour();
-    this.hud.pop('Lengket!', this.r.project([at[0], 1, at[2]]), 'oil');
+    this.hud.pop('Lengket! Jadi lambat', this.r.project([at[0], 1, at[2]]), 'oil');
     this.score += 10;
   }
   explode(lx: number, d: number) {

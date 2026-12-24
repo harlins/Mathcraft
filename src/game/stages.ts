@@ -11,7 +11,7 @@ export interface Spawn {
   at: number;
 }
 
-/** Benda yang bisa ditembak: gas = lampion yang meledak, oil = kendi madu yang melambatkan. */
+/** Benda yang bisa ditembak: gas = tabung gas yang meledak, oil = toples madu yang melambatkan. */
 export interface PropSpawn {
   type: 'gas' | 'oil';
   x: number;
@@ -64,8 +64,8 @@ export const STAGES: StageDef[] = [
     env: 'kebun', points: [[0, 0], [0, -66], [52, -66], [52, -128]], half: 6, speed: 0.95,
     encounters: [
       { s: 10, tip: 'Hitung soalnya, lalu ketik jawabannya!', spawns: [m('gumpal', 'walk', -1.7, 13, 0), m('gumpal', 'walk', 1.7, 14, 2)] },
-      { s: 32, tip: 'Lampion bisa diledakkan. Salah target? Tekan Backspace.', props: [gas(2.6, 9)], spawns: [m('gumpal', 'side', -2, 12, 0), m('kecambah', 'walk', 1.5, 16, 2), m('gumpal', 'rise', -0.5, 11, 6), m('kecambah', 'walk', 3, 18, 9)] },
-      { s: 70, kit: true, tip: 'Jawab soal di keranjang buah untuk menambah nyawa!', props: [oil(-2.6, 8)], spawns: [m('kecambah', 'drop', 0, 10, 0), m('gumpal', 'side', -3, 13, 2), m('gumpal', 'side', 3, 13, 5), m('kecambah', 'walk', 0, 18, 8)] },
+      { s: 32, tip: 'Tabung gas merah bisa meledak. Tunggu monster mendekat, lalu jawab soalnya!', props: [gas(2.6, 9)], spawns: [m('gumpal', 'side', -2, 12, 0), m('kecambah', 'walk', 1.5, 16, 2), m('gumpal', 'rise', -0.5, 11, 6), m('kecambah', 'walk', 3, 18, 9)] },
+      { s: 70, kit: true, tip: 'Keranjang buah menambah nyawa. Madu tumpah membuat monster lambat!', props: [oil(-2.6, 8)], spawns: [m('kecambah', 'drop', 0, 10, 0), m('gumpal', 'side', -3, 13, 2), m('gumpal', 'side', 3, 13, 5), m('kecambah', 'walk', 0, 18, 8)] },
       { s: 92, props: [gas(-2.6, 8.5), oil(2.6, 7)], spawns: [m('gumpal', 'walk', 0, 16, 0), m('kecambah', 'side', -3, 14, 2), m('kecambah', 'side', 3, 14, 4), m('gumpal', 'rise', 1, 9, 8), m('gumpal', 'rise', -1.5, 10, 10)] },
     ],
     boss: { kind: 'bosAkar', s: 123, lives: 5, minions: ['gumpal', 'kecambah'], props: [gas(-2.8, 8)], throwEvery: 0 },
