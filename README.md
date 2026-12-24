@@ -27,7 +27,9 @@ Benda di arena juga membawa soal, dan labelnya menyebut efeknya:
 
 ### Tiga pengaturan terpisah
 
-Pemain baru diajak memilih operasi dan tingkat lewat panduan singkat. Semuanya bisa diubah di menu.
+Pemain baru diajak memilih tingkat dan operasi lewat panduan singkat. Semuanya bisa diubah di menu.
+Saat tingkat diganti, game menawarkan operasi yang cocok (TK: `+`, Kelas 1-3: sampai `×`, Kelas 4-6 ke
+atas: sampai `÷`), tetapi pemain bebas menolaknya.
 
 **TINGKAT** menentukan besar angka. Contoh untuk penjumlahan:
 

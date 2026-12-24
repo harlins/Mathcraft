@@ -223,7 +223,7 @@ export class Game implements Arena {
           { word: 'BALIK', value: -1, primary: true },
         ]);
         if (s >= 0) return s;
-      } else if (pick === 'level') await this.pickGrade();
+      } else if (pick === 'level') await this.changeGrade();
       else if (pick === 'speed') {
         save.difficulty = await this.hud.choose('', [el('h2', '', 'Kecepatan monster'), el('p', 'help', 'Santai cocok untuk pemula, dan untuk yang ingin berpikir tenang dengan angka besar.')], [
           { word: 'SANTAI', value: 0, hint: 'Maksimal 3 monster · skor ×1', primary: save.difficulty === 0 },
@@ -250,27 +250,42 @@ export class Game implements Arena {
     }
   }
 
-  /** Panduan singkat, sekali saja: operasi dulu, lalu tingkat, supaya semua pilihan terlihat sejak awal. */
+  /** Panduan singkat, sekali saja: tingkat dulu, lalu operasi dengan saran untuk tingkat itu. */
   private async guide() {
-    const ex = (op: Op) => example(op, 'small', 1);
-    save.ops = await this.hud.choose('', [
+    await this.pickGrade([
       el('h2', '', `Halo, ${save.player}!`),
       el('p', '', 'Di sini kamu bisa berlatih tambah, kurang, kali, dan bagi.'),
-      el('p', 'help', 'Langkah 1 dari 2: mau berlatih sampai mana? Bisa diubah kapan saja di menu OPERASI.'),
-    ], [
-      { word: 'TAMBAH', value: 0, hint: `+ saja, misalnya ${ex(0)}`, primary: save.ops === 0 },
-      { word: 'KURANG', value: 1, hint: `+ −, misalnya ${ex(1)}`, primary: save.ops === 1 },
-      { word: 'KALI', value: 2, hint: `+ − ×, misalnya ${ex(2)}`, primary: save.ops === 2 },
-      { word: 'BAGI', value: 3, hint: `+ − × ÷, misalnya ${ex(3)}`, primary: save.ops === 3 },
-    ]);
-    await this.pickGrade('Langkah 2 dari 2: seberapa besar angkanya? Dewasa dan lansia bebas pilih yang terasa menantang. Bisa diubah di menu TINGKAT.');
+      el('p', 'help', 'Langkah 1 dari 2: pilih besar angkanya. Dewasa dan lansia bebas pilih yang terasa menantang.'),
+    ], (g) => g.ops);
+    const { name, ops } = GRADES[save.level], words = ['TAMBAH', 'KURANG', 'KALI', 'BAGI'];
+    save.ops = await this.hud.choose('', [
+      el('h2', '', 'Pilih operasi'),
+      el('p', 'help', `Langkah 2 dari 2: mau berlatih sampai mana? Untuk ${name}, kami sarankan ${words[ops]}. Semua bisa diubah lagi di menu.`),
+    ], words.map((word, i) => ({ word, value: i, hint: `${OPS_NAME[i]}${i === 0 ? ' saja' : ''}, misalnya\u00a0${example(i as Op, 'small', save.level)}`, primary: i === ops })));
+    persist();
   }
 
-  /** Pilih besar angka. Contohnya memakai operasi tertinggi yang sedang dipilih. */
-  private async pickGrade(help = 'Menentukan besar angkanya. Dewasa dan lansia bebas pilih yang terasa menantang.') {
-    const op = save.ops as Op, now = Math.max(0, save.level);
-    save.level = await this.hud.choose('grades', [el('h2', '', 'Pilih tingkat'), el('p', 'help', help)],
-      GRADES.map((g, i) => ({ word: g.name.toUpperCase(), value: i, hint: `${example(op, 'small', i)} · bos\u00a0${example(op, 'big', i)}`, primary: i === now })));
+  /** Pilih besar angka; contohnya memakai operasi dari `op`. */
+  private async pickGrade(content: Node[], op: (g: (typeof GRADES)[number]) => Op) {
+    const now = Math.max(0, save.level);
+    save.level = await this.hud.choose('grades', content,
+      GRADES.map((g, i) => ({ word: g.name.toUpperCase(), value: i, hint: `${example(op(g), 'small', i)} · bos\u00a0${example(op(g), 'big', i)}`, primary: i === now })));
+    persist();
+  }
+
+  /** Ganti tingkat dari menu. Operasinya tetap pilihan pemain, tetapi yang cocok ditawarkan. */
+  private async changeGrade() {
+    await this.pickGrade([el('h2', '', 'Pilih tingkat'), el('p', 'help', 'Menentukan besar angkanya. Dewasa dan lansia bebas pilih yang terasa menantang.')], () => save.ops as Op);
+    const { name, ops } = GRADES[save.level];
+    if (save.ops === ops) return;
+    const more = ops > save.ops;
+    save.ops = await this.hud.choose('', [
+      el('h2', '', more ? `Aktifkan sampai ${['', 'pengurangan', 'perkalian', 'pembagian'][ops]}?` : 'Pakai operasi yang lebih mudah?'),
+      el('p', 'help', `Sekarang operasinya ${OPS_NAME[save.ops]}. Untuk ${name}, kami sarankan ${OPS_NAME[ops]}.`),
+    ], [
+      { word: 'PAKAI SARAN', value: ops, hint: OPS_NAME[ops], primary: true },
+      { word: 'TETAP', value: save.ops, hint: OPS_NAME[save.ops] },
+    ]);
     persist();
   }
 

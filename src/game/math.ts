@@ -24,14 +24,15 @@ export const MIX: Record<Tier, readonly (readonly number[])[]> = {
 /**
  * Tingkat soal: hanya mengatur besar angka. Jenis operasi dan kecepatan monster diatur terpisah.
  * pace = tempo monster, supaya angka besar mendapat waktu berpikir; ease = kelonggaran waktu di Indeks Hitung.
+ * ops = operasi tertinggi yang disarankan; pemain tetap bebas memilih yang lain.
  */
 export const GRADES = [
-  { name: 'TK', pace: 0.8, ease: 1, points: 0.5 },
-  { name: 'Kelas 1-3', pace: 1, ease: 1, points: 0.75 },
-  { name: 'Kelas 4-6', pace: 0.95, ease: 1, points: 1 },
-  { name: 'SMP', pace: 0.75, ease: 0.7, points: 1.5 },
-  { name: 'SMA', pace: 0.55, ease: 0.45, points: 2 },
-  { name: 'Kuliah', pace: 0.42, ease: 0.3, points: 3 },
+  { name: 'TK', pace: 0.8, ease: 1, points: 0.5, ops: 0 },
+  { name: 'Kelas 1-3', pace: 1, ease: 1, points: 0.75, ops: 2 },
+  { name: 'Kelas 4-6', pace: 0.95, ease: 1, points: 1, ops: 3 },
+  { name: 'SMP', pace: 0.75, ease: 0.7, points: 1.5, ops: 3 },
+  { name: 'SMA', pace: 0.55, ease: 0.45, points: 2, ops: 3 },
+  { name: 'Kuliah', pace: 0.42, ease: 0.3, points: 3, ops: 3 },
 ] as const;
 /** Angka sebelum ada tingkat soal kira-kira setara Kelas 4-6; dipakai untuk skor dan sesi lama. */
 export const OLD_GRADE = 2;
