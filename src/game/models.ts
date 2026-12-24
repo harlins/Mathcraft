@@ -301,7 +301,7 @@ export function drawHuman(p: Pen, who: Human, o: HumanPose) {
   if (nara) {
     p.part('torus', top, 0, 0.6, -0.05, 0.42, 0.6, 0.42);
     p.part('rbox', 0xf6cf70, 0, 0.1, 0.16, 0.32, 0.16, 0.05);
-    // Sabak hitung yang dipeluk di dada
+    // Papan tulis hitung yang dipeluk di dada
     p.push().move(0, 0.3, 0.27).rx(-0.25);
     p.part('rbox', 0xb07a45, 0, 0, 0, 0.56, 0.42, 0.05);
     p.part('box', 0x23443c, 0, 0, 0.026, 0.46, 0.32, 0.01, { line: 0 });
@@ -353,7 +353,7 @@ export function drawHuman(p: Pen, who: Human, o: HumanPose) {
   p.pop().pop().pop();
 }
 
-/** Sabak kayu di tangan pemain (ruang kamera, −Z ke depan). */
+/** Papan tulis kayu di tangan pemain (ruang kamera, −Z ke depan). */
 export function drawSlateFP(p: Pen, o: { t: number; left: number; right: number; kick: number }) {
   p.push().move(0, 0.012, -0.17).rx(-0.62 + o.kick * 0.05);
   p.part('rbox', 0xb07a45, 0, 0.105, 0, 0.41, 0.24, 0.018);
