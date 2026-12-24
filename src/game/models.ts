@@ -355,30 +355,8 @@ export function drawHuman(p: Pen, who: Human, o: HumanPose) {
   p.pop().pop().pop();
 }
 
-/** Papan tulis kayu di tangan pemain (ruang kamera, −Z ke depan). */
-export function drawSlateFP(p: Pen, o: { t: number; left: number; right: number; kick: number }) {
-  p.push().move(0, 0.012, -0.17).rx(-0.62 + o.kick * 0.05);
-  p.part('rbox', 0xb07a45, 0, 0.105, 0, 0.41, 0.24, 0.018);
-  p.part('ball', 0xffc93c, 0, 0.243, -0.004, 0.034, 0.034, 0.034, { glow: 1.2 + o.kick * 10, line: 0.4 });
-  p.pop();
-  // Rak manik-manik hitung
-  p.part('rbox', 0x8a5a34, 0, -0.004, -0.03, 0.44, 0.026, 0.2);
-  for (let r = 0; r < 2; r++) {
-    p.rod(0xe0c08a, [-0.19, 0.022, -0.08 + r * 0.07], [0.19, 0.022, -0.08 + r * 0.07], 0.004, { line: 0 });
-    for (let c = 0; c < 9; c++) p.part('ball', [0xff6a6a, 0xffc93c, 0x5ad8a0, 0x5ab8ff][(c + r) % 4], -0.16 + c * 0.04, 0.022, -0.08 + r * 0.07, 0.034, 0.034, 0.034, { line: 0.4 });
-  }
-  for (const s of [-1, 1]) {
-    const press = s < 0 ? o.left : o.right;
-    p.push().move(s * 0.2, 0.03 - press * 0.014, 0.02 + Math.sin(o.t * 1.3 + s) * 0.002).ry(s * 0.3);
-    p.turned('cyl', 0xe8b13a, 0, -0.03, 0.17, 1.4, 0, 0, 0.095, 0.2, 0.095, { line: 0.4 });
-    p.part('sphere', 0xc98a5b, 0, 0, 0.02, 0.1, 0.06, 0.11, { line: 0.4 });
-    for (let f = 0; f < 3; f++) p.part('ball', 0xc98a5b, -0.028 + f * 0.028, 0.012, -0.03, 0.028, 0.03, 0.055, { line: 0.4 });
-    p.pop();
-  }
-}
-
-/** Papan tulis pipih untuk layar tegak; hanya papannya, tanpa tangan. */
-export function drawSlateStrip(p: Pen, w: number, h: number, kick: number) {
+/** Papan tulis pipih di bawah layar (ruang kamera), supaya monster punya tempat. */
+export function drawSlateFP(p: Pen, w: number, h: number, kick: number) {
   p.part('rbox', 0xb07a45, 0, 0, -0.012, w, h, 0.018);
   p.part('ball', 0xffc93c, 0, h / 2, 0, h * 0.2, h * 0.2, h * 0.2, { glow: 0.8 + kick * 10, line: 0.4 });
 }

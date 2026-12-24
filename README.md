@@ -12,7 +12,8 @@ game ini tidak memakai aset Minecraft dan tidak terkait dengan Mojang atau Micro
 
 - Ketik jawaban soal di atas monster. Jawaban yang lengkap langsung ditembakkan, tanpa Enter.
 - Salah ketik menghapus angka yang sudah diketik, memutus combo, dan membuat monster maju sedikit.
-- `Backspace` melepas target, `Esc` menjeda. Di ponsel, papan angka muncul di layar.
+- `Backspace` melepas target, `Esc` menjeda. Di ponsel, papan angka muncul di layar
+  dan game hanya dimainkan dengan posisi tegak.
 - Di antara soal yang tampil, tidak ada jawaban yang sama atau menjadi awalan jawaban lain.
   Kalau `12` ada di layar, `1` tidak akan muncul.
 
