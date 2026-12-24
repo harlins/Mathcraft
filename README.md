@@ -1,5 +1,7 @@
 # MathCraft
 
+**Main di sini: https://harlins.github.io/Mathcraft/**
+
 Game hitung 3D di browser. Monster balok datang membawa soal; hitung, ketik angkanya, dan monster
 itu kalah. Dibuat untuk bermain sambil belajar, dari penjumlahan sampai pembagian.
 
@@ -61,21 +63,29 @@ game tetap jalan dan skor hanya tersimpan di browser.
 
 ## Server skor dan statistik
 
-Satu proses Node tanpa dependensi, dengan data SQLite.
+Satu proses Node tanpa dependensi, dengan data SQLite. Dijalankan sebagai container Docker:
 
 ```bash
-cp server/.env.example server/.env   # lalu isi HOST
-npm run server
+cp .env.example .env             # lalu isi BIND_IP
+mkdir -p server/data             # tempat database, milik user 1000
+docker compose up -d --build     # jalankan, atau perbarui setelah git pull
+docker compose logs -f           # lihat log
 ```
 
-| Variabel | Default | Isi |
+Container menyala lagi sendiri setelah crash atau restart mesin. Database ada di
+`server/data/scores.db`, di luar container, jadi tetap aman saat image dibangun ulang.
+
+| Variabel di `.env` | Default | Isi |
 |---|---|---|
-| `HOST` | `127.0.0.1` | Alamat yang didengarkan. Pakai IP LAN kalau nginx ada di mesin lain |
-| `PORT` | `8788` | Port server |
-| `BASE_PATH` | `/mathcraft` | Awalan semua endpoint |
-| `ALLOWED_ORIGINS` | lihat `.env.example` | Asal game yang boleh memanggil API |
+| `BIND_IP` | `127.0.0.1` | Alamat yang dibuka. Pakai IP LAN kalau nginx ada di mesin lain |
+| `BIND_PORT` | `8788` | Port yang dibuka |
+| `ALLOWED_ORIGINS` | wajib | Asal game yang boleh memanggil API |
 | `GAME_URL` | – | Tautan ke game di dashboard |
-| `DB_PATH` | `server/data/scores.db` | Berkas database |
+| `DATA_DIR` | `./server/data` | Folder database |
+| `DATA_UID`, `DATA_GID` | `1000` | Pemilik folder database |
+
+Port yang dibuka Docker tidak melewati aturan `ufw` biasa. Untuk pengembangan tanpa Docker, pakai
+`npm run server`.
 
 | Endpoint | Isi |
 |---|---|
@@ -85,7 +95,7 @@ npm run server
 | `GET /mathcraft/api/stats` | Angka dashboard dalam JSON |
 | `GET /mathcraft/api/health` | Cek server hidup |
 
-Contoh nginx ada di `deploy/nginx.conf.example`, contoh systemd di `deploy/mathcraft.service.example`.
+Contoh nginx ada di `deploy/nginx.conf.example`.
 Dashboard terbuka tanpa login, jadi sarankan pemain memakai nama panggilan.
 
 ## Struktur
