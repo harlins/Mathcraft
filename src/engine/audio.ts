@@ -36,13 +36,17 @@ export class AudioEngine {
   private step = 0;
   private nextAt = 0;
   muted = false;
+  /** Sengaja didiamkan saat jeda; sentuhan tidak boleh menyalakannya. */
+  private held = false;
 
   /** Harus dipanggil dari gestur pengguna (kebijakan autoplay browser). */
   unlock() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+      // Safari iOS memakai 'interrupted' setelah pindah aplikasi, layar mati, atau ada telepon.
+      if (!this.held && this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
       return;
     }
+    this.claim();
     try {
       this.ctx = new AudioContext();
     } catch {
@@ -63,11 +67,22 @@ export class AudioEngine {
     setInterval(() => this.schedule(), 60);
   }
 
+  /**
+   * Di iPhone, Web Audio ikut bisu saat ponsel dalam mode senyap, kecuali halamannya mengaku pemutar media (iOS 17+).
+   * Jenis itu menghentikan musik dari aplikasi lain, jadi dilepas kalau suara game dimatikan.
+   */
+  private claim() {
+    const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (s) s.type = this.muted ? 'ambient' : 'playback';
+  }
+
   setMuted(m: boolean) {
     this.muted = m;
+    this.claim();
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.6, this.ctx.currentTime, 0.03);
   }
   suspend(on: boolean) {
+    this.held = on;
     if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
   }
 
