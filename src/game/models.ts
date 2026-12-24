@@ -36,11 +36,13 @@ export const restPose = (): Pose => ({ t: 0, walk: 0, stride: 0, lean: 0.2, stag
 
 const DARK = 0x1a1420, WHITE = 0xfdfbe8;
 
+/** Putih gading: putih murni memicu bloom, dan pupilnya jadi pucat. */
+const EYE_WHITE = 0xb8b4a6;
 function eyes(p: Pen, y: number, z: number, gap: number, r: number, t: number, iris = DARK) {
   const open = Math.sin(t * 1.7) > 0.985 ? 0.15 : 1;
   for (const s of [-1, 1]) {
-    p.part('sphere', WHITE, s * gap, y, z, r * 2, r * 2 * open, r * 1.2, { glow: 0.2 });
-    p.part('ball', iris, s * gap + Math.sin(t * 0.9) * r * 0.2, y, z + r * 0.52, r, r * 1.1 * open, r * 0.4, { line: 0 });
+    p.part('sphere', EYE_WHITE, s * gap, y, z, r * 2, r * 2 * open, r * 1.2);
+    p.part('ball', iris, s * gap + Math.sin(t * 0.9) * r * 0.2, y, z + r * 0.52, r * 1.15, r * 1.25 * open, r * 0.4, { line: 0 });
   }
 }
 const mouth = (p: Pen, y: number, z: number, w: number, jaw: number, color = 0x4a1626, glow = 0) => p.part('sphere', color, 0, y, z, w, 0.05 + jaw * w * 0.45, 0.08, { line: 0.5, glow });
@@ -332,7 +334,7 @@ export function drawHuman(p: Pen, who: Human, o: HumanPose) {
   const blink = Math.sin(o.t * 1.3 + 1) > 0.98;
   for (const s of [-1, 1]) {
     p.part('ball', skin, s * 0.28, -0.02, 0, 0.09, 0.14, 0.11);
-    p.part('sphere', 0xffffff, s * 0.12, 0.03, 0.215, 0.15, blink ? 0.02 : 0.17, 0.09, { glow: 0.12, line: 0.5 });
+    p.part('sphere', EYE_WHITE, s * 0.12, 0.03, 0.215, 0.15, blink ? 0.02 : 0.17, 0.09, { line: 0.5 });
     if (!blink) p.part('ball', 0x2b1a14, s * 0.115, 0.025, 0.255, 0.075, 0.095, 0.04, { line: 0 });
     p.turned('rbox', hair, s * 0.125, 0.16, 0.25, 0, 0, s * (0.12 - o.talk * 0.2), 0.14, 0.035, 0.04, { line: 0 });
     if (nara) p.turned('ring', 0x1b1b24, s * 0.125, 0.03, 0.265, 1.57, 0, 0, 0.245, 0.3, 0.245, { line: 0 });
